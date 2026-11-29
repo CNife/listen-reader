@@ -23,6 +23,7 @@ import com.cnife.listenreader.service.TestState
 import com.cnife.listenreader.testing.FakeReadingService
 import com.cnife.listenreader.ui.settings.StepFunSettingsSection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -143,6 +144,28 @@ class StepFunSettingsSectionTest {
         assertEquals("", service.lastSavedStepFunKey)
         composeRule.onNodeWithTag("stepfun-key-status").performScrollTo()
             .assertTextContains("尚未配置 Key", substring = true)
+    }
+
+    @Test
+    fun `clearing self key asks for confirmation and reports unconfigured key`() {
+        val service = FakeReadingService(
+            initialSettings = com.cnife.listenreader.service.SettingsState(
+                selfEndpoint = "https://tts.example.test",
+                selfKeyConfigured = true,
+            ),
+        )
+        setSection(service)
+
+        composeRule.onNodeWithTag("self-status").performScrollTo()
+            .assertTextContains("Key 已加密保存", substring = true)
+        composeRule.onNodeWithTag("self-clear-key").performScrollTo().performClick()
+        composeRule.onNodeWithTag("self-clear-confirm").performClick()
+        composeRule.waitForIdle()
+
+        assertFalse(service.settings.value.selfKeyConfigured)
+        composeRule.onNodeWithTag("self-status").performScrollTo()
+            .assertTextContains("未配置 Key", substring = true)
+        composeRule.onNodeWithTag("self-clear-key").assertDoesNotExist()
     }
 
     @Test

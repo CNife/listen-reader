@@ -271,7 +271,10 @@ class FakeSettingsStore(
 
     override suspend fun qwenKey(): String? = qwenKey
 
+    var failSelfConfig: Boolean = false
+
     override suspend fun setSelfConfig(endpoint: String, key: String?) {
+        if (failSelfConfig) throw IllegalStateException("self config write failed")
         selfKey = key?.takeIf { it.isNotBlank() }?.trim()
         state.update {
             it.copy(

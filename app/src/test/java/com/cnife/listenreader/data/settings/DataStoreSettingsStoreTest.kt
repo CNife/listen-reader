@@ -64,6 +64,7 @@ class DataStoreSettingsStoreTest {
         assertFalse(settings.stepFunKeyConfigured)
         assertFalse(settings.qwenKeyConfigured)
         assertFalse(settings.llmKeyConfigured)
+        assertEquals("https://tts-server.cnife.cn", settings.selfEndpoint)
     }
 
     @Test
@@ -113,6 +114,23 @@ class DataStoreSettingsStoreTest {
         assertNull(store.qwenKey())
         assertFalse(store.settings.first().stepFunKeyConfigured)
         assertFalse(store.settings.first().qwenKeyConfigured)
+    }
+
+    @Test
+    fun `self key is stored encrypted and clearing it keeps the endpoint`() = runBlocking {
+        val file = tempFolder.newFile("settings-self.preferences_pb")
+        createStore(file)
+
+        store.setSelfConfig("https://tts.example.test", "self-secret")
+        assertEquals("enc:self-secret", dataStore.data.first()[stringPreferencesKey("selfKeyEncrypted")])
+        assertEquals("self-secret", store.selfKey())
+        assertTrue(store.settings.first().selfKeyConfigured)
+
+        store.setSelfConfig("https://tts.example.test", null)
+        assertNull(dataStore.data.first()[stringPreferencesKey("selfKeyEncrypted")])
+        assertNull(store.selfKey())
+        assertFalse(store.settings.first().selfKeyConfigured)
+        assertEquals("https://tts.example.test", store.settings.first().selfEndpoint)
     }
 
     @Test

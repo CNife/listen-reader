@@ -130,7 +130,7 @@ $ADB --es cmd clear_state
 
 | `cmd` | 作用 | 关键 extra |
 | --- | --- | --- |
-| `configure` | 覆写 StepFun / 千问 / 自建 / 更新源端点并写设置 | `stepfun_endpoint`、`stepfun_key`、`qwen_endpoint`、`qwen_key`、`self_endpoint`、`llm_endpoint`、`llm_model`、`llm_key`、`update_endpoint`、`tts_model`、`voice`、`theme`、`prefetch_count`(int)、`playback_speed`(float) |
+| `configure` | 覆写 StepFun / 千问 / 自建 / 更新源端点并写设置 | `stepfun_endpoint`、`stepfun_key`、`qwen_endpoint`、`qwen_key`、`self_endpoint`、`self_key`、`llm_endpoint`、`llm_model`、`llm_key`、`update_endpoint`、`tts_model`、`voice`、`theme`、`prefetch_count`(int)、`playback_speed`(float) |
 | `seed_resource` | 落一条 Resource + 规则分段 | `title`、`text`、`source_kind`（`TEXT`/`URL`）、`source_url`、`open`(bool) |
 | `dump_state` | 输出单行 JSON 状态快照 | — |
 | `clear_state` | 清库、清音频/快照/试听目录、复原端点 | — |

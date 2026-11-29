@@ -97,6 +97,7 @@ internal object DebugCommands {
         "seed_resource" -> seedResource(intent, settingsStore, libraryStore, readingService)
         "clear_state" -> clearState(
             context,
+            settingsStore,
             libraryStore,
             database,
             readingService,
@@ -146,6 +147,10 @@ internal object DebugCommands {
                 prefs.edit().putString(KEY_UPDATE_ENDPOINT, normalized).apply()
                 applyUpdateEndpoint(updateChecker, normalized)
             }
+        }
+        intent.getStringExtra("self_endpoint")?.let { endpoint ->
+            val normalized = endpoint.trim().trimEnd('/')
+            settingsStore.setSelfConfig(normalized, null)
         }
         intent.getStringExtra("stepfun_key")?.let { settingsStore.setStepFunKey(it) }
         intent.getStringExtra("qwen_key")?.let { settingsStore.setQwenKey(it) }
@@ -223,6 +228,7 @@ internal object DebugCommands {
 
     private suspend fun clearState(
         context: Context,
+        settingsStore: SettingsStore,
         libraryStore: LibraryStore,
         database: ListenReaderDatabase,
         readingService: ReadingService,
@@ -243,6 +249,7 @@ internal object DebugCommands {
         applyEndpoint(synthesizer, StepFunDefaults.BASE_URL)
         applyQwenEndpoint(synthesizer, QwenDefaults.BASE_URL)
         applyUpdateEndpoint(updateChecker, GitHubReleaseChecker.RELEASE_API_URL)
+        settingsStore.setSelfConfig("", null)
         readingService.refreshLibrary()
         return result("clear_state", ok = true, error = null)
     }

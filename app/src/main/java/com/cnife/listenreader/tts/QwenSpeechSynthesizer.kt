@@ -6,6 +6,7 @@ import com.cnife.listenreader.model.QwenDefaults
 import com.cnife.listenreader.service.ports.ConnectionTestResult
 import com.cnife.listenreader.service.ports.SettingsStore
 import com.cnife.listenreader.service.ports.SpeechSynthesizer
+import com.cnife.listenreader.service.ports.TtsPriority
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -43,6 +44,7 @@ class QwenSpeechSynthesizer(
         model: String,
         voice: String,
         destination: File,
+        priority: TtsPriority,
     ): Long = withContext(ioDispatcher) {
         val key = settingsStore.qwenKey()?.takeIf { it.isNotBlank() }
             ?: throw SpeechException(
@@ -118,7 +120,7 @@ class QwenSpeechSynthesizer(
                 return ConnectionTestResult(false, "本地缓存目录不可写")
             }
         return try {
-            val durationMs = synthesize(TTS_TEST_PHRASE, model, voice, file)
+            val durationMs = synthesize(TTS_TEST_PHRASE, model, voice, file, TtsPriority.HIGH)
             val readable = "（${"%.1f".format(durationMs / 1000.0)} 秒）"
             ConnectionTestResult(true, "连接成功，已合成试听音频$readable")
         } catch (c: CancellationException) {

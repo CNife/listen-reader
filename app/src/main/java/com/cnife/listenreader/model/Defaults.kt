@@ -3,16 +3,19 @@ package com.cnife.listenreader.model
 enum class TtsVendor(val displayName: String) {
     STEPFUN("StepFun"),
     QWEN("千问"),
+    SELF("自建"),
 }
 
 object TtsModels {
     const val MINI = "step-tts-mini"
     const val QWEN_FLASH = "qwen-audio-3.0-tts-flash"
+    const val SELF = "self-qwen3-tts"
     const val DEFAULT = MINI
-    val ALL = listOf(MINI, QWEN_FLASH)
+    val ALL = listOf(MINI, QWEN_FLASH, SELF)
 
     fun vendorOf(model: String): TtsVendor = when (model) {
         QWEN_FLASH -> TtsVendor.QWEN
+        SELF -> TtsVendor.SELF
         else -> TtsVendor.STEPFUN
     }
 
@@ -35,6 +38,15 @@ object Voices {
     const val LONGANFENGYUE = "longanfengyue"
     const val LOONGJOHN = "loongjohn"
     const val DEFAULT = WENROU
+    const val SERENA = "serena"
+    const val VIVIAN = "vivian"
+    const val UNCLE_FU = "uncle_fu"
+    const val DYLAN = "dylan"
+    const val ERIC = "eric"
+    const val RYAN = "ryan"
+    const val AIDEN = "aiden"
+    const val ONO_ANNA = "ono_anna"
+    const val SOHEE = "sohee"
 
     val STEPFUN_MINI_VOICES: List<VoiceCatalogEntry> = listOf(
         VoiceCatalogEntry(WENROU, "温柔女声", "有声书、情感陪伴"),
@@ -81,12 +93,26 @@ object Voices {
         VoiceCatalogEntry(LOONGJOHN, "loongJohn", "沉稳亲切美音男声 · 仅英文"),
     )
 
-    val CATALOG: List<VoiceCatalogEntry> = STEPFUN_MINI_VOICES + QWEN_FLASH_VOICES
+    val SELF_QWEN_VOICES: List<VoiceCatalogEntry> = listOf(
+        VoiceCatalogEntry(SERENA, "Serena", "温和年轻女声 · 中文（默认）"),
+        VoiceCatalogEntry(VIVIAN, "Vivian", "明亮年轻女声 · 中文"),
+        VoiceCatalogEntry(UNCLE_FU, "Uncle Fu", "低沉醇厚男声 · 中文"),
+        VoiceCatalogEntry(DYLAN, "Dylan", "京腔青年男声 · 中文"),
+        VoiceCatalogEntry(ERIC, "Eric", "川腔男声 · 中文"),
+        VoiceCatalogEntry(RYAN, "Ryan", "节奏感男声 · 英文"),
+        VoiceCatalogEntry(AIDEN, "Aiden", "阳光美音男声 · 英文"),
+        VoiceCatalogEntry(ONO_ANNA, "Ono Anna", "轻快日语女声 · 日语"),
+        VoiceCatalogEntry(SOHEE, "Sohee", "温暖韩语女声 · 韩语"),
+    )
+
+    val CATALOG: List<VoiceCatalogEntry> =
+        STEPFUN_MINI_VOICES + QWEN_FLASH_VOICES + SELF_QWEN_VOICES
     val DISPLAY: Map<String, String> = CATALOG.associate { it.id to it.name }
 
     fun entriesForModel(model: String): List<VoiceCatalogEntry> = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> QWEN_FLASH_VOICES
         TtsVendor.STEPFUN -> STEPFUN_MINI_VOICES
+        TtsVendor.SELF -> SELF_QWEN_VOICES
     }
 
     fun forModel(model: String): List<String> = entriesForModel(model).map { it.id }
@@ -94,6 +120,7 @@ object Voices {
     fun defaultForModel(model: String): String = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> LONGANHUAN
         TtsVendor.STEPFUN -> WENROU
+        TtsVendor.SELF -> SERENA
     }
 
     fun normalizeForModel(model: String, voice: String?): String {
@@ -115,4 +142,9 @@ object StepFunDefaults {
 object QwenDefaults {
     const val BASE_URL = "https://maas.qianwenaiapi.com/api/v1"
     const val SAMPLE_RATE = 24000
+}
+
+object SelfDefaults {
+    const val BASE_URL = "http://100.88.88.56:8090"
+    const val MODEL = "qwen3-tts-1.7b"
 }

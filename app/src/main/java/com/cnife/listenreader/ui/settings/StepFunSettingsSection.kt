@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.service.ReadingService
@@ -67,6 +68,8 @@ fun StepFunSettingsSection(service: ReadingService) {
         onTest = service::testStepFun,
         onSaveQwenKey = service::saveQwenKey,
         onTestQwen = service::testQwen,
+        onSaveSelfConfig = service::saveSelfConfig,
+        onTestSelf = service::testSelf,
         onPreviewVoice = service::previewVoice,
     )
 }
@@ -82,9 +85,13 @@ internal fun StepFunSettingsContent(
     onSaveQwenKey: (String) -> Unit = {},
     onTestQwen: () -> Unit = {},
     onPreviewVoice: (String) -> Unit = {},
+    onSaveSelfConfig: (String, String) -> Unit = { _, _ -> },
+    onTestSelf: () -> Unit = {},
 ) {
     var stepFunKeyInput by remember { mutableStateOf("") }
     var qwenKeyInput by remember { mutableStateOf("") }
+    var selfKeyInput by remember { mutableStateOf("") }
+    var selfEndpointInput by remember(state.selfEndpoint) { mutableStateOf(state.selfEndpoint) }
     var showVoiceSheet by remember { mutableStateOf(false) }
     var showClearStepFun by remember { mutableStateOf(false) }
     var showClearQwen by remember { mutableStateOf(false) }
@@ -152,6 +159,12 @@ internal fun StepFunSettingsContent(
                 onSelect = { onModelChange(TtsModels.QWEN_FLASH) },
                 testTag = "tts-model-${TtsModels.QWEN_FLASH}",
             )
+            ChoiceRow(
+                label = "自建 Qwen3-TTS（本机 GPU）",
+                selected = state.ttsModel == TtsModels.SELF,
+                onSelect = { onModelChange(TtsModels.SELF) },
+                testTag = "tts-model-${TtsModels.SELF}",
+            )
         }
 
         LrCard(
@@ -199,6 +212,54 @@ internal fun StepFunSettingsContent(
                 }
             }
             TestStatus(state.qwenTest, testTag = "qwen-test-status")
+        }
+
+        LrCard(
+            modifier = Modifier.fillMaxWidth(),
+            padding = PaddingValues(20.dp),
+        ) {
+            ServiceHeader(
+                name = "自建服务",
+                configured = state.selfEndpoint.isNotBlank(),
+                statusText = if (state.selfEndpoint.isNotBlank()) "地址已配置" else "尚未配置地址",
+                statusTag = "self-status",
+            )
+            LrTextField(
+                value = selfEndpointInput,
+                onValueChange = { selfEndpointInput = it },
+                label = "服务地址",
+                placeholder = SelfDefaults.BASE_URL,
+                modifier = Modifier.padding(top = 12.dp),
+                testTag = "self-endpoint",
+            )
+            LrTextField(
+                value = selfKeyInput,
+                onValueChange = { selfKeyInput = it },
+                label = "服务 Key（可选，留空则保持原值）",
+                placeholder = "服务端未开启鉴权时留空",
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.padding(top = 8.dp),
+                testTag = "self-key",
+            )
+            ActionRow(
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                PillAction(
+                    text = "保存配置",
+                    onClick = {
+                        onSaveSelfConfig(selfEndpointInput, selfKeyInput)
+                        selfKeyInput = ""
+                    },
+                    testTag = "self-save",
+                )
+                QuietAction(
+                    text = if (state.selfTest is TestState.Running) "测试中…" else "测试连接",
+                    onClick = onTestSelf,
+                    enabled = state.selfTest !is TestState.Running,
+                    testTag = "self-test",
+                )
+            }
+            TestStatus(state.selfTest, testTag = "self-test-status")
         }
 
         LrCard(

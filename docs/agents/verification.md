@@ -35,6 +35,7 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `settings-dark.png` | 深色主题设置页（预取档位与 BYOK 状态） |
 | `settings-font-scale-2x.png` | 设置页在 2.0× 字体缩放下的分段控件与服务卡 |
 | `settings-update.png` | 设置页版本区块（自动检查开关、远端版本信息与检查结果） |
+| `settings-self-card.png` | 设置页自建服务卡（地址、可选 Key、保存与连接测试） |
 | `player-font-scale-2x.png` | 播放页在 2.0× 字体缩放下的 dock 与正文 |
 | `voice-font-scale-2x.png` | 音色弹层在 2.0× 字体缩放下的单选行与完成按钮 |
 
@@ -128,7 +129,7 @@ $ADB --es cmd clear_state
 
 | `cmd` | 作用 | 关键 extra |
 | --- | --- | --- |
-| `configure` | 覆写 StepFun / 千问 / 更新源端点并写设置 | `stepfun_endpoint`、`stepfun_key`、`qwen_endpoint`、`qwen_key`、`llm_endpoint`、`llm_model`、`llm_key`、`update_endpoint`、`tts_model`、`voice`、`theme`、`prefetch_count`(int)、`playback_speed`(float) |
+| `configure` | 覆写 StepFun / 千问 / 自建 / 更新源端点并写设置 | `stepfun_endpoint`、`stepfun_key`、`qwen_endpoint`、`qwen_key`、`self_endpoint`、`llm_endpoint`、`llm_model`、`llm_key`、`update_endpoint`、`tts_model`、`voice`、`theme`、`prefetch_count`(int)、`playback_speed`(float) |
 | `seed_resource` | 落一条 Resource + 规则分段 | `title`、`text`、`source_kind`（`TEXT`/`URL`）、`source_url`、`open`(bool) |
 | `dump_state` | 输出单行 JSON 状态快照 | — |
 | `clear_state` | 清库、清音频/快照/试听目录、复原端点 | — |

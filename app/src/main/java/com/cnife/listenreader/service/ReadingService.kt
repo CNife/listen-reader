@@ -64,6 +64,7 @@ interface ReadingService {
     fun saveStepFunKey(key: String)
     fun saveQwenKey(key: String)
     fun saveSelfConfig(endpoint: String, key: String)
+    fun clearSelfKey()
     fun saveLlmConfig(endpoint: String, key: String, model: String)
     fun setLlmKey(key: String)
     fun setThemeMode(mode: ThemeMode)

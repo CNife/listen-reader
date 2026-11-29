@@ -272,8 +272,7 @@ class FakeSettingsStore(
     override suspend fun qwenKey(): String? = qwenKey
 
     override suspend fun setSelfConfig(endpoint: String, key: String?) {
-        val trimmed = key?.takeIf { it.isNotBlank() }
-        if (trimmed != null) selfKey = trimmed
+        selfKey = key?.takeIf { it.isNotBlank() }?.trim()
         state.update {
             it.copy(
                 selfEndpoint = endpoint.ifBlank { SelfDefaults.BASE_URL },

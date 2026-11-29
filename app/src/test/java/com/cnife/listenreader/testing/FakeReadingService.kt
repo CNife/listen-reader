@@ -384,6 +384,14 @@ class FakeReadingService(
             )
         }
     }
+    override fun clearSelfKey() {
+        _settings.update {
+            it.copy(
+                selfKeyConfigured = false,
+                message = "已清除自建服务 Key",
+            )
+        }
+    }
     override fun saveLlmConfig(endpoint: String, key: String, model: String) {
         lastLlmSave = Triple(endpoint, key, model)
         _settings.update {

@@ -36,6 +36,7 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `settings-font-scale-2x.png` | 设置页在 2.0× 字体缩放下的分段控件与服务卡 |
 | `settings-update.png` | 设置页版本区块（自动检查开关、远端版本信息与检查结果） |
 | `settings-self-card.png` | 设置页自建服务卡（地址、可选 Key、保存与连接测试） |
+| `settings-self-key.png` | 设置页自建服务卡（Key 已配置：加密状态文案与清除 Key 入口） |
 | `player-font-scale-2x.png` | 播放页在 2.0× 字体缩放下的 dock 与正文 |
 | `voice-font-scale-2x.png` | 音色弹层在 2.0× 字体缩放下的单选行与完成按钮 |
 

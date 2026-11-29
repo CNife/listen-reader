@@ -1013,6 +1013,33 @@ class DefaultReadingService(
         }
     }
 
+    override fun clearSelfKey() {
+        val endpoint = _settings.value.selfEndpoint
+        val previousKeyConfigured = _settings.value.selfKeyConfigured
+        _settings.update {
+            it.copy(
+                selfKeyConfigured = false,
+                message = "已清除自建服务 Key",
+                error = null,
+            )
+        }
+        scope.launch {
+            try {
+                settingsStore.setSelfConfig(endpoint, null)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update {
+                    it.copy(
+                        selfKeyConfigured = previousKeyConfigured,
+                        message = null,
+                        error = UiError("无法清除自建服务 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                    )
+                }
+            }
+        }
+    }
+
     override fun saveLlmConfig(endpoint: String, key: String, model: String) {
         val normalizedEndpoint = endpoint.trim().ifBlank { LlmDefaults.ENDPOINT }
         val normalizedModel = model.trim().ifBlank { LlmDefaults.MODEL }

@@ -145,6 +145,6 @@ object QwenDefaults {
 }
 
 object SelfDefaults {
-    const val BASE_URL = "http://100.88.88.56:8090"
+    const val BASE_URL = "https://tts-server.cnife.cn"
     const val MODEL = "qwen3-tts-1.7b"
 }

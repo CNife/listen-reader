@@ -138,6 +138,24 @@ class DebugControlReceiverTest {
     }
 
     @Test
+    fun configure_selfKeyPersistsAndSurvivesEndpointOnlyUpdate() {
+        runCommand(
+            intent("configure")
+                .putExtra("self_endpoint", "https://tts-server.cnife.cn/")
+                .putExtra("self_key", "mock-self-key"),
+        )
+        assertEquals("https://tts-server.cnife.cn", runBlocking { settings.selfEndpoint() })
+        assertEquals("mock-self-key", runBlocking { settings.selfKey() })
+
+        runCommand(intent("configure").putExtra("self_endpoint", "http://127.0.0.1:8090"))
+        assertEquals("http://127.0.0.1:8090", runBlocking { settings.selfEndpoint() })
+        assertEquals("mock-self-key", runBlocking { settings.selfKey() })
+
+        runCommand(intent("configure").putExtra("self_key", ""))
+        assertNull(runBlocking { settings.selfKey() })
+    }
+
+    @Test
     fun configure_updateEndpointRedirectsCheckerAndPersists() {
         val mockUrl = "http://127.0.0.1:18080/repos/CNife/listen-reader/releases/latest"
         val result = runCommand(intent("configure").putExtra("update_endpoint", mockUrl))
@@ -217,7 +235,8 @@ class DebugControlReceiverTest {
             intent("configure")
                 .putExtra("stepfun_endpoint", "http://127.0.0.1:18080")
                 .putExtra("qwen_endpoint", "http://127.0.0.1:18080/api/v1")
-                .putExtra("self_endpoint", "http://127.0.0.1:8090"),
+                .putExtra("self_endpoint", "http://127.0.0.1:8090")
+                .putExtra("self_key", "mock-self-key"),
         )
         runCommand(intent("seed_resource"))
         assertNull("初始时不应记录上次打开", library.lastOpened)
@@ -227,6 +246,7 @@ class DebugControlReceiverTest {
         assertEquals(StepFunDefaults.BASE_URL, stepFunSynthesizer.baseUrl)
         assertEquals(QwenDefaults.BASE_URL, qwenSynthesizer.baseUrl)
         assertEquals(SelfDefaults.BASE_URL, runBlocking { settings.selfEndpoint() })
+        assertNull(runBlocking { settings.selfKey() })
         assertEquals(GitHubReleaseChecker.RELEASE_API_URL, updateChecker.releaseApiUrl)
         assertNull(
             context.getSharedPreferences(DEBUG_PREFS, Context.MODE_PRIVATE)

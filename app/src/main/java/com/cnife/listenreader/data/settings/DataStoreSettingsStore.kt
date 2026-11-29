@@ -91,7 +91,6 @@ class DataStoreSettingsStore(
             } else {
                 prefs[Keys.SELF_ENDPOINT] = trimmedEndpoint
             }
-            if (trimmedKey == null) return@edit
             if (encrypted == null) prefs.remove(Keys.SELF_KEY) else prefs[Keys.SELF_KEY] = encrypted
         }
     }

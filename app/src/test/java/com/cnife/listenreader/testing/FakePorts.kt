@@ -271,9 +271,11 @@ class FakeSettingsStore(
 
     override suspend fun qwenKey(): String? = qwenKey
 
+    var failSelfConfig: Boolean = false
+
     override suspend fun setSelfConfig(endpoint: String, key: String?) {
-        val trimmed = key?.takeIf { it.isNotBlank() }
-        if (trimmed != null) selfKey = trimmed
+        if (failSelfConfig) throw IllegalStateException("self config write failed")
+        selfKey = key?.takeIf { it.isNotBlank() }?.trim()
         state.update {
             it.copy(
                 selfEndpoint = endpoint.ifBlank { SelfDefaults.BASE_URL },

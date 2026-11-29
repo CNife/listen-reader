@@ -38,6 +38,49 @@ class DefaultReadingServiceTest {
     }
 
     @Test
+    fun `clearing self key keeps endpoint and removes stored key`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        harness.service.saveSelfConfig("https://tts.example.test", "self-secret")
+        advanceUntilIdle()
+        assertEquals("self-secret", settingsStore.selfKey())
+        assertTrue(harness.service.settings.value.selfKeyConfigured)
+
+        harness.service.clearSelfKey()
+        advanceUntilIdle()
+
+        assertNull(settingsStore.selfKey())
+        assertEquals("https://tts.example.test", harness.service.settings.value.selfEndpoint)
+        assertFalse(harness.service.settings.value.selfKeyConfigured)
+        assertEquals("已清除自建服务 Key", harness.service.settings.value.message)
+        assertNull(harness.service.settings.value.error)
+        harness.scope.cancel()
+    }
+
+    @Test
+    fun `failed self key clear restores configured state with retryable error`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        harness.service.saveSelfConfig("https://tts.example.test", "self-secret")
+        advanceUntilIdle()
+        assertTrue(harness.service.settings.value.selfKeyConfigured)
+
+        settingsStore.failSelfConfig = true
+        harness.service.clearSelfKey()
+        advanceUntilIdle()
+
+        assertTrue(harness.service.settings.value.selfKeyConfigured)
+        assertNull(harness.service.settings.value.message)
+        assertNotNull(harness.service.settings.value.error)
+        assertTrue(harness.service.settings.value.error!!.retryable)
+        harness.scope.cancel()
+    }
+
+    @Test
     fun `empty library finishes loading with no items`() = runTest {
         val harness = createService()
 

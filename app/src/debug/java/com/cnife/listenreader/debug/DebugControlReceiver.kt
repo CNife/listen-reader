@@ -148,9 +148,16 @@ internal object DebugCommands {
                 applyUpdateEndpoint(updateChecker, normalized)
             }
         }
-        intent.getStringExtra("self_endpoint")?.let { endpoint ->
-            val normalized = endpoint.trim().trimEnd('/')
-            settingsStore.setSelfConfig(normalized, null)
+        if (hasAny(intent, "self_endpoint", "self_key")) {
+            val endpoint = (intent.getStringExtra("self_endpoint") ?: settingsStore.selfEndpoint())
+                .trim()
+                .trimEnd('/')
+            val key = if (intent.hasExtra("self_key")) {
+                intent.getStringExtra("self_key")?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                settingsStore.selfKey()
+            }
+            settingsStore.setSelfConfig(endpoint, key)
         }
         intent.getStringExtra("stepfun_key")?.let { settingsStore.setStepFunKey(it) }
         intent.getStringExtra("qwen_key")?.let { settingsStore.setQwenKey(it) }

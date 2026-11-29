@@ -70,6 +70,7 @@ fun StepFunSettingsSection(service: ReadingService) {
         onTestQwen = service::testQwen,
         onSaveSelfConfig = service::saveSelfConfig,
         onTestSelf = service::testSelf,
+        onClearSelfKey = service::clearSelfKey,
         onPreviewVoice = service::previewVoice,
     )
 }
@@ -87,6 +88,7 @@ internal fun StepFunSettingsContent(
     onPreviewVoice: (String) -> Unit = {},
     onSaveSelfConfig: (String, String) -> Unit = { _, _ -> },
     onTestSelf: () -> Unit = {},
+    onClearSelfKey: () -> Unit = {},
 ) {
     var stepFunKeyInput by remember { mutableStateOf("") }
     var qwenKeyInput by remember { mutableStateOf("") }
@@ -95,6 +97,7 @@ internal fun StepFunSettingsContent(
     var showVoiceSheet by remember { mutableStateOf(false) }
     var showClearStepFun by remember { mutableStateOf(false) }
     var showClearQwen by remember { mutableStateOf(false) }
+    var showClearSelf by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LrCard(
@@ -160,7 +163,7 @@ internal fun StepFunSettingsContent(
                 testTag = "tts-model-${TtsModels.QWEN_FLASH}",
             )
             ChoiceRow(
-                label = "自建 Qwen3-TTS（本机 GPU）",
+                label = "自建 Qwen3-TTS（个人服务）",
                 selected = state.ttsModel == TtsModels.SELF,
                 onSelect = { onModelChange(TtsModels.SELF) },
                 testTag = "tts-model-${TtsModels.SELF}",
@@ -221,7 +224,11 @@ internal fun StepFunSettingsContent(
             ServiceHeader(
                 name = "自建服务",
                 configured = state.selfEndpoint.isNotBlank(),
-                statusText = if (state.selfEndpoint.isNotBlank()) "地址已配置" else "尚未配置地址",
+                statusText = when {
+                    state.selfEndpoint.isBlank() -> "尚未配置地址"
+                    state.selfKeyConfigured -> "地址已配置 · Key 已加密保存"
+                    else -> "地址已配置 · 未配置 Key"
+                },
                 statusTag = "self-status",
             )
             LrTextField(
@@ -258,6 +265,13 @@ internal fun StepFunSettingsContent(
                     enabled = state.selfTest !is TestState.Running,
                     testTag = "self-test",
                 )
+                if (state.selfKeyConfigured) {
+                    QuietAction(
+                        text = "清除 Key",
+                        onClick = { showClearSelf = true },
+                        testTag = "self-clear-key",
+                    )
+                }
             }
             TestStatus(state.selfTest, testTag = "self-test-status")
         }
@@ -354,6 +368,22 @@ internal fun StepFunSettingsContent(
             onDismiss = { showClearQwen = false },
             confirmTag = "qwen-clear-confirm",
             dismissTag = "qwen-clear-cancel",
+        )
+    }
+
+    if (showClearSelf) {
+        LrDialog(
+            title = "清除自建服务 Key？",
+            body = "公网服务开启鉴权后，清除 Key 会导致朗读返回鉴权失败，需要重新填写。",
+            confirmLabel = "清除",
+            onConfirm = {
+                onClearSelfKey()
+                selfKeyInput = ""
+                showClearSelf = false
+            },
+            onDismiss = { showClearSelf = false },
+            confirmTag = "self-clear-confirm",
+            dismissTag = "self-clear-cancel",
         )
     }
 }

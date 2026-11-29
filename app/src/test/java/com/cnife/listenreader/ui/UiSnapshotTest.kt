@@ -25,6 +25,7 @@ import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.model.SegmentationSource
+import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.service.CaptureMode
@@ -435,6 +436,23 @@ class UiSnapshotTest {
         composeRule.onNodeWithTag("self-save").performScrollTo()
         composeRule.waitForIdle()
         captureSnapshot("settings-self-card")
+    }
+
+    @Test
+    fun snapshot_settingsSelfKeyConfigured() {
+        render(
+            FakeReadingService(
+                initialSettings = SettingsState(
+                    selfEndpoint = SelfDefaults.BASE_URL,
+                    selfKeyConfigured = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("self-save").performScrollTo()
+        composeRule.waitForIdle()
+        captureSnapshot("settings-self-key")
     }
 
     @Test

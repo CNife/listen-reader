@@ -17,6 +17,7 @@ import com.cnife.listenreader.model.LlmDefaults
 import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
 import com.cnife.listenreader.model.SegmentationSource
+import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
@@ -36,6 +37,7 @@ import com.cnife.listenreader.service.ports.RemoteRelease
 import com.cnife.listenreader.service.ports.ScriptCleaner
 import com.cnife.listenreader.service.ports.SettingsStore
 import com.cnife.listenreader.service.ports.SpeechSynthesizer
+import com.cnife.listenreader.service.ports.TtsPriority
 import com.cnife.listenreader.service.ports.TimeProvider
 import com.cnife.listenreader.service.ports.UpdateCheckException
 import com.cnife.listenreader.service.ports.UpdateChecker
@@ -141,6 +143,8 @@ class DefaultReadingService(
                         llmModel = appSettings.llmModel,
                         stepFunKeyConfigured = appSettings.stepFunKeyConfigured,
                         qwenKeyConfigured = appSettings.qwenKeyConfigured,
+                        selfEndpoint = appSettings.selfEndpoint,
+                        selfKeyConfigured = appSettings.selfKeyConfigured,
                         llmKeyConfigured = appSettings.llmKeyConfigured,
                         update = updateStateFor(appSettings, it.update.check),
                     )
@@ -978,6 +982,37 @@ class DefaultReadingService(
         }
     }
 
+    override fun saveSelfConfig(endpoint: String, key: String) {
+        val normalizedEndpoint = endpoint.trim().trimEnd('/')
+        val typedKey = key.trim()
+        val previousKeyConfigured = _settings.value.selfKeyConfigured
+        _settings.update {
+            it.copy(
+                selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
+                selfKeyConfigured = typedKey.isNotEmpty() || it.selfKeyConfigured,
+                message = "已保存自建服务配置",
+                error = null,
+            )
+        }
+        scope.launch {
+            try {
+                val existingKey = settingsStore.selfKey()
+                val keyToStore = if (typedKey.isNotEmpty()) typedKey else existingKey
+                settingsStore.setSelfConfig(normalizedEndpoint, keyToStore)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update {
+                    it.copy(
+                        selfKeyConfigured = previousKeyConfigured,
+                        message = null,
+                        error = UiError("无法保存自建服务配置，请重试", ErrorKind.UNKNOWN, retryable = true),
+                    )
+                }
+            }
+        }
+    }
+
     override fun saveLlmConfig(endpoint: String, key: String, model: String) {
         val normalizedEndpoint = endpoint.trim().ifBlank { LlmDefaults.ENDPOINT }
         val normalizedModel = model.trim().ifBlank { LlmDefaults.MODEL }
@@ -1113,6 +1148,26 @@ class DefaultReadingService(
         }
     }
 
+    override fun testSelf() {
+        _settings.update { it.copy(selfTest = TestState.Running, error = null) }
+        scope.launch {
+            try {
+                val voice = Voices.normalizeForModel(TtsModels.SELF, _settings.value.voice)
+                val result = speechSynthesizer.testConnection(TtsModels.SELF, voice)
+                _settings.update {
+                    it.copy(
+                        selfTest = if (result.ok) TestState.Success(result.message)
+                        else TestState.Failure(result.message),
+                    )
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update { it.copy(selfTest = TestState.Failure("连接测试失败，请稍后重试")) }
+            }
+        }
+    }
+
     override fun testLlm() {
         _settings.update { it.copy(llmTest = TestState.Running) }
         scope.launch {
@@ -1137,7 +1192,7 @@ class DefaultReadingService(
                 it.copy(
                     auditionVoice = voiceId,
                     isAuditioning = false,
-                    auditionError = "尚未配置 ${_settings.value.activeVendorName} Key，请到设置填写",
+                    auditionError = "尚未完成${_settings.value.activeVendorName}配置，请到设置填写",
                 )
             }
             return
@@ -1440,6 +1495,7 @@ class DefaultReadingService(
                 model = track.model,
                 voice = track.voice,
                 destination = file,
+                priority = if (foreground) TtsPriority.HIGH else TtsPriority.LOW,
             )
             val ready = pendingClip.copy(
                 filePath = file.absolutePath,
@@ -1528,6 +1584,7 @@ class DefaultReadingService(
 
     private fun isKeyConfiguredFor(model: String): Boolean = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> _settings.value.qwenKeyConfigured
+        TtsVendor.SELF -> _settings.value.selfEndpoint.isNotBlank()
         TtsVendor.STEPFUN -> _settings.value.stepFunKeyConfigured
     }
 

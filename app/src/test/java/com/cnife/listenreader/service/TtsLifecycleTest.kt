@@ -550,7 +550,8 @@ class TtsLifecycleTest {
 
         assertTrue(h.synth.calls.isEmpty())
         assertTrue(h.audition.played.isEmpty())
-        assertTrue(h.service.settings.value.auditionError.orEmpty().contains("StepFun Key"))
+        val auditionError = h.service.settings.value.auditionError.orEmpty()
+        assertTrue(auditionError.contains("StepFun") && auditionError.contains("设置"))
     }
 
     private fun writeBytes(file: File, bytes: Int) {

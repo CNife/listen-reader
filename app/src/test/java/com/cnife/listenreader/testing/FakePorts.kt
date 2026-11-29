@@ -29,6 +29,7 @@ import com.cnife.listenreader.service.ports.RemoteRelease
 import com.cnife.listenreader.service.ports.ScriptCleaner
 import com.cnife.listenreader.service.ports.SettingsStore
 import com.cnife.listenreader.service.ports.SpeechSynthesizer
+import com.cnife.listenreader.service.ports.TtsPriority
 import com.cnife.listenreader.service.ports.TimeProvider
 import com.cnife.listenreader.service.ports.UpdateCheckException
 import com.cnife.listenreader.service.ports.UpdateChecker
@@ -229,6 +230,7 @@ class FakeSettingsStore(
     private val state = MutableStateFlow(initial)
     private var stepFunKey: String? = null
     private var qwenKey: String? = null
+    private var selfKey: String? = null
     private var llmKey: String? = null
     override val settings: Flow<AppSettings> = state
 
@@ -267,6 +269,21 @@ class FakeSettingsStore(
     }
 
     override suspend fun qwenKey(): String? = qwenKey
+
+    override suspend fun setSelfConfig(endpoint: String, key: String?) {
+        val trimmed = key?.takeIf { it.isNotBlank() }
+        if (trimmed != null) selfKey = trimmed
+        state.update {
+            it.copy(
+                selfEndpoint = endpoint.ifBlank { it.selfEndpoint },
+                selfKeyConfigured = selfKey != null,
+            )
+        }
+    }
+
+    override suspend fun selfEndpoint(): String = state.value.selfEndpoint
+
+    override suspend fun selfKey(): String? = selfKey
     override suspend fun setLlmConfig(endpoint: String, model: String, key: String?) {
         llmKey = key
         state.update {
@@ -431,6 +448,7 @@ class FakeSpeechSynthesizer(
         model: String,
         voice: String,
         destination: File,
+        priority: TtsPriority,
     ): Long {
         calls += Call(text, model, voice, destination)
         concurrent++

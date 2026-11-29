@@ -69,6 +69,8 @@ class FakeReadingService(
         private set
 
     var lastSavedQwenKey: String? = null
+    var lastSelfSave: Pair<String, String>? = null
+    var selfTestResult: TestState = TestState.Success("自建服务连接正常")
         private set
     var lastLlmSave: Triple<String, String, String>? = null
         private set
@@ -373,6 +375,15 @@ class FakeReadingService(
         lastSavedQwenKey = key
         _settings.update { it.copy(qwenKeyConfigured = key.isNotBlank()) }
     }
+    override fun saveSelfConfig(endpoint: String, key: String) {
+        lastSelfSave = endpoint to key
+        _settings.update {
+            it.copy(
+                selfEndpoint = endpoint.ifBlank { it.selfEndpoint },
+                selfKeyConfigured = key.isNotBlank() || it.selfKeyConfigured,
+            )
+        }
+    }
     override fun saveLlmConfig(endpoint: String, key: String, model: String) {
         lastLlmSave = Triple(endpoint, key, model)
         _settings.update {
@@ -406,6 +417,10 @@ class FakeReadingService(
     override fun testQwen() {
         _settings.update { it.copy(qwenTest = TestState.Running) }
         _settings.update { it.copy(qwenTest = qwenTestResult) }
+    }
+    override fun testSelf() {
+        _settings.update { it.copy(selfTest = TestState.Running) }
+        _settings.update { it.copy(selfTest = selfTestResult) }
     }
     override fun testLlm() {
         _settings.update { it.copy(llmTest = TestState.Success("LLM 连接正常")) }

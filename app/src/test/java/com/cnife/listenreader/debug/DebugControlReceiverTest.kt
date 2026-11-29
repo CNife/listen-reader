@@ -19,6 +19,7 @@ import com.cnife.listenreader.testing.FakeReadingService
 import com.cnife.listenreader.testing.FakeSettingsStore
 import com.cnife.listenreader.tts.QwenSpeechSynthesizer
 import com.cnife.listenreader.tts.RoutingSpeechSynthesizer
+import com.cnife.listenreader.tts.SelfHostedSpeechSynthesizer
 import com.cnife.listenreader.tts.StepFunSpeechSynthesizer
 import com.cnife.listenreader.update.GitHubReleaseChecker
 import java.io.File
@@ -72,6 +73,10 @@ class DebugControlReceiverTest {
         synthesizer = RoutingSpeechSynthesizer(
             stepFun = stepFunSynthesizer,
             qwen = qwenSynthesizer,
+            selfHosted = SelfHostedSpeechSynthesizer(
+                settingsStore = settings,
+                cacheDir = cacheDir,
+            ),
         )
         updateChecker = GitHubReleaseChecker()
     }
@@ -88,6 +93,7 @@ class DebugControlReceiverTest {
             intent("configure")
                 .putExtra("stepfun_endpoint", "http://127.0.0.1:18080/")
                 .putExtra("qwen_endpoint", "http://127.0.0.1:18080/api/v1/")
+                .putExtra("self_endpoint", "http://127.0.0.1:8090/")
                 .putExtra("stepfun_key", "mock-stepfun-key")
                 .putExtra("qwen_key", "mock-qwen-key")
                 .putExtra("llm_endpoint", "http://127.0.0.1:18080/v1")
@@ -119,6 +125,7 @@ class DebugControlReceiverTest {
 
         assertEquals("mock-stepfun-key", runBlocking { settings.stepFunKey() })
         assertEquals("mock-qwen-key", runBlocking { settings.qwenKey() })
+        assertEquals("http://127.0.0.1:8090", runBlocking { settings.selfEndpoint() })
         assertEquals("mock-llm-key", runBlocking { settings.llmKey() })
         assertEquals("http://127.0.0.1:18080/v1", runBlocking { settings.llmEndpoint() })
         assertEquals("mock-model", runBlocking { settings.llmModel() })

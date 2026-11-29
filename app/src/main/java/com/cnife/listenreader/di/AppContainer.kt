@@ -16,6 +16,7 @@ import com.cnife.listenreader.service.DefaultReadingService
 import com.cnife.listenreader.service.ReadingService
 import com.cnife.listenreader.tts.QwenSpeechSynthesizer
 import com.cnife.listenreader.tts.RoutingSpeechSynthesizer
+import com.cnife.listenreader.tts.SelfHostedSpeechSynthesizer
 import com.cnife.listenreader.tts.StepFunSpeechSynthesizer
 import com.cnife.listenreader.update.GitHubReleaseChecker
 import java.io.File
@@ -66,9 +67,14 @@ class AppContainer(context: Context) {
         cacheDir = File(appContext.cacheDir, "tts"),
         baseUrl = initialQwenBaseUrl,
     )
+    internal val selfHostedSynthesizer = SelfHostedSpeechSynthesizer(
+        settingsStore = settingsStore,
+        cacheDir = File(appContext.cacheDir, "tts"),
+    )
     internal val speechSynthesizer = RoutingSpeechSynthesizer(
         stepFun = stepFunSynthesizer,
         qwen = qwenSynthesizer,
+        selfHosted = selfHostedSynthesizer,
     )
     private val playbackEngine = Media3PlaybackEngine(appContext, appScope)
     private val auditionPlayer = MediaPlayerAuditionPlayer()

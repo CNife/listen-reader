@@ -147,6 +147,10 @@ internal object DebugCommands {
                 applyUpdateEndpoint(updateChecker, normalized)
             }
         }
+        intent.getStringExtra("self_endpoint")?.let { endpoint ->
+            val normalized = endpoint.trim().trimEnd('/')
+            settingsStore.setSelfConfig(normalized, null)
+        }
         intent.getStringExtra("stepfun_key")?.let { settingsStore.setStepFunKey(it) }
         intent.getStringExtra("qwen_key")?.let { settingsStore.setQwenKey(it) }
         if (hasAny(intent, "llm_endpoint", "llm_model", "llm_key")) {

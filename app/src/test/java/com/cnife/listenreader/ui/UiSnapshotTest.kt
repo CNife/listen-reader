@@ -421,6 +421,23 @@ class UiSnapshotTest {
     }
 
     @Test
+    fun snapshot_settingsSelfCard() {
+        render(
+            FakeReadingService(
+                initialSettings = SettingsState(
+                    stepFunKeyConfigured = true,
+                    selfEndpoint = "http://100.88.88.56:8090",
+                ),
+            ),
+        )
+        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("self-save").performScrollTo()
+        composeRule.waitForIdle()
+        captureSnapshot("settings-self-card")
+    }
+
+    @Test
     fun snapshot_settingsFontScale2x() {
         renderFontScale(
             FakeReadingService(

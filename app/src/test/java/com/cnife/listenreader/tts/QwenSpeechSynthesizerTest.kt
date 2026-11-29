@@ -238,7 +238,16 @@ class QwenSpeechSynthesizerTest {
             log = { logs += it },
         )
         val qwenSynth = synthesizer(durationMs = 2_200L)
-        val router = RoutingSpeechSynthesizer(stepFun = stepSynth, qwen = qwenSynth)
+        val router = RoutingSpeechSynthesizer(
+            stepFun = stepSynth,
+            qwen = qwenSynth,
+            selfHosted = SelfHostedSpeechSynthesizer(
+                settingsStore = settings,
+                cacheDir = cacheDir,
+                durationReader = { 3_300L },
+                log = { logs += it },
+            ),
+        )
 
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(mp3)))
         val stepDest = File(tempFolder.newFolder("route-step"), "0.mp3")

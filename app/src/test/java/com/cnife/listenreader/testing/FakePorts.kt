@@ -13,6 +13,7 @@ import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
 import com.cnife.listenreader.model.SegmentDraft
+import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.service.StorageUsage
 import com.cnife.listenreader.service.ports.AppSettings
@@ -275,7 +276,7 @@ class FakeSettingsStore(
         if (trimmed != null) selfKey = trimmed
         state.update {
             it.copy(
-                selfEndpoint = endpoint.ifBlank { it.selfEndpoint },
+                selfEndpoint = endpoint.ifBlank { SelfDefaults.BASE_URL },
                 selfKeyConfigured = selfKey != null,
             )
         }

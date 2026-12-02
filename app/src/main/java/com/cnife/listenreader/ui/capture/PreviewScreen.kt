@@ -88,7 +88,7 @@ fun PreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "还没有预览内容，请先粘贴文本。",
+                    text = "还没有预览内容，请先粘贴文本或导入文件。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Ink,
                 )

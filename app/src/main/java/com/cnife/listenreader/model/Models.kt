@@ -1,6 +1,6 @@
 package com.cnife.listenreader.model
 
-enum class SourceKind { URL, TEXT }
+enum class SourceKind { URL, TEXT, FILE }
 
 enum class SegmentKind { HEADING, PARAGRAPH, QUOTE }
 

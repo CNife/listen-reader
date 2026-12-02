@@ -33,6 +33,7 @@ interface ReadingService {
 
     fun beginUrlCapture(url: String? = null)
     fun beginTextCapture(text: String = "")
+    fun beginFileCapture(uri: String)
     fun handleShareIntent(text: String)
     fun loadUrl(url: String)
     fun reloadPage()
@@ -173,6 +174,7 @@ data class PreviewState(
     val sourceUrl: String? = null,
     val byline: String? = null,
     val publishedAt: String? = null,
+    val titleFromFileName: Boolean = false,
 )
 
 data class SettingsState(

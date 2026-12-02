@@ -20,6 +20,8 @@ import com.cnife.listenreader.service.ports.AppSettings
 import com.cnife.listenreader.service.ports.AuditionPlayer
 import com.cnife.listenreader.service.ports.CleanResult
 import com.cnife.listenreader.service.ports.ConnectionTestResult
+import com.cnife.listenreader.service.ports.DocumentContent
+import com.cnife.listenreader.service.ports.DocumentReader
 import com.cnife.listenreader.service.ports.LibraryStore
 import com.cnife.listenreader.service.ports.PageExtraction
 import com.cnife.listenreader.service.ports.PageSession
@@ -406,6 +408,20 @@ class FakePageSession : PageSession {
     override fun release() {
         releaseCount++
         pageState.value = PageSessionState.Idle
+    }
+}
+
+class FakeDocumentReader(
+    var content: DocumentContent = DocumentContent("note.txt", "文件内容足够长的句子。"),
+    var failure: Throwable? = null,
+) : DocumentReader {
+
+    val uris = mutableListOf<String>()
+
+    override suspend fun read(uri: String): DocumentContent {
+        uris += uri
+        failure?.let { throw it }
+        return content
     }
 }
 

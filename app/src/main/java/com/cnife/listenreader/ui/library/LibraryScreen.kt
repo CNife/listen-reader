@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Subject
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +81,7 @@ import com.cnife.listenreader.ui.theme.OnNight
 import com.cnife.listenreader.ui.theme.StickerPurple
 import com.cnife.listenreader.ui.theme.StickerPurpleInk
 import com.cnife.listenreader.ui.theme.StickerSky
+import com.cnife.listenreader.ui.theme.StickerTeal
 import com.cnife.listenreader.ui.theme.Surface
 
 @Composable
@@ -269,7 +271,7 @@ private fun LibraryContent(
                     state.items.isEmpty() && isLoading -> Unit
                     state.items.isEmpty() -> EmptyState(
                         title = "还没有内容",
-                        description = "粘贴一篇长文，或输入网页链接。提取后会生成语音。",
+                        description = "粘贴一篇长文、导入文本文件，或输入网页链接。提取后会生成语音。",
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .padding(top = 8.dp),
@@ -446,18 +448,31 @@ private fun LibraryRow(
 
 @Composable
 private fun SourceTile(kind: SourceKind) {
-    val isWeb = kind == SourceKind.URL
+    val background = when (kind) {
+        SourceKind.URL -> StickerSky
+        SourceKind.TEXT -> StickerPurple
+        SourceKind.FILE -> StickerTeal
+    }
+    val icon = when (kind) {
+        SourceKind.URL -> Icons.Filled.Language
+        SourceKind.TEXT -> Icons.AutoMirrored.Filled.Subject
+        SourceKind.FILE -> Icons.Filled.Description
+    }
+    val tint = when (kind) {
+        SourceKind.TEXT -> StickerPurpleInk
+        SourceKind.URL, SourceKind.FILE -> OnNight
+    }
     Box(
         modifier = Modifier
             .size(32.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isWeb) StickerSky else StickerPurple),
+            .background(background),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (isWeb) Icons.Filled.Language else Icons.AutoMirrored.Filled.Subject,
+            imageVector = icon,
             contentDescription = null,
-            tint = if (isWeb) OnNight else StickerPurpleInk,
+            tint = tint,
             modifier = Modifier.size(17.dp),
         )
     }
@@ -466,6 +481,6 @@ private fun SourceTile(kind: SourceKind) {
 private val FILTER_LABELS = listOf(
     LibraryFilter.ALL.name to "全部",
     LibraryFilter.WEB.name to "网页",
-    LibraryFilter.TEXT.name to "粘贴文本",
+    LibraryFilter.TEXT.name to "文本",
     LibraryFilter.CACHED.name to "已缓存",
 )

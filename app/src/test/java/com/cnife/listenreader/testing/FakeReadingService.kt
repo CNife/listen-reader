@@ -86,6 +86,11 @@ class FakeReadingService(
     var retryL2Calls: Int = 0
         private set
 
+    var lastFileUri: String? = null
+        private set
+    var fileContent: String? = null
+    var fileName: String = "notes.txt"
+
     val voiceChanges = mutableListOf<String>()
     val previewedVoices = mutableListOf<String>()
     val retriedSegments = mutableListOf<Int>()
@@ -140,7 +145,7 @@ class FakeReadingService(
                 when (filter) {
                     LibraryFilter.ALL -> true
                     LibraryFilter.WEB -> item.sourceKind == SourceKind.URL
-                    LibraryFilter.TEXT -> item.sourceKind == SourceKind.TEXT
+                    LibraryFilter.TEXT -> item.sourceKind == SourceKind.TEXT || item.sourceKind == SourceKind.FILE
                     LibraryFilter.CACHED -> item.hasCachedAudio
                 }
             }
@@ -181,6 +186,35 @@ class FakeReadingService(
                 needsExpand = false,
             ),
             preview = newPreview(title, body),
+            sessionId = _capture.value.sessionId + 1,
+            previewRevision = _capture.value.previewRevision + 1,
+        )
+    }
+
+    override fun beginFileCapture(uri: String) {
+        lastFileUri = uri
+        val text = fileContent?.trim().orEmpty()
+        if (text.isEmpty()) return
+        val (title, body) = splitTitle(text)
+        val fromFileName = title == "粘贴文本"
+        val resolvedTitle = if (fromFileName) fileName.substringBeforeLast('.').ifBlank { "文件" } else title
+        _capture.value = CaptureState(
+            mode = CaptureMode.TEXT,
+            extraction = ExtractionInfo(
+                title = resolvedTitle,
+                extractor = "文件导入",
+                score = 1.0,
+                confidence = 1.0,
+                needsExpand = false,
+            ),
+            preview = newPreview(
+                title = resolvedTitle,
+                body = if (fromFileName) text else body,
+                sourceKind = SourceKind.FILE,
+                sourceLabel = "文件",
+                extractor = "文件导入",
+                titleFromFileName = fromFileName,
+            ),
             sessionId = _capture.value.sessionId + 1,
             previewRevision = _capture.value.previewRevision + 1,
         )
@@ -265,7 +299,7 @@ class FakeReadingService(
         val item = LibraryItem(
             id = resourceId,
             title = preview.title,
-            sourceKind = SourceKind.TEXT,
+            sourceKind = preview.sourceKind,
             sourceLabel = preview.sourceLabel,
             segmentCount = preview.segmentDrafts.size,
             durationMs = 0,
@@ -283,17 +317,25 @@ class FakeReadingService(
         return resourceId
     }
 
-    private fun newPreview(title: String, body: String) = PreviewState(
+    private fun newPreview(
+        title: String,
+        body: String,
+        sourceKind: SourceKind = SourceKind.TEXT,
+        sourceLabel: String = "粘贴文本",
+        extractor: String = "文本输入",
+        titleFromFileName: Boolean = false,
+    ) = PreviewState(
         title = title,
         body = body,
         charCount = body.length,
-        segmentDrafts = RuleSegmenter.segment(title, body),
+        segmentDrafts = RuleSegmenter.segment(if (titleFromFileName) "" else title, body),
         segmentation = SegmentationSource.RULE,
         l2Status = L2Status.NOT_RUN,
-        sourceKind = SourceKind.TEXT,
-        sourceLabel = "粘贴文本",
-        extractor = "文本输入",
+        sourceKind = sourceKind,
+        sourceLabel = sourceLabel,
+        extractor = extractor,
         score = 1.0,
+        titleFromFileName = titleFromFileName,
     )
 
     private fun splitTitle(text: String): Pair<String, String> {

@@ -2,6 +2,8 @@ package com.cnife.listenreader.ui.capture
 
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,6 +91,13 @@ fun CaptureScreen(
     var emptyHint by rememberSaveable { mutableStateOf(false) }
     var textMode by rememberSaveable { mutableStateOf(state.mode == CaptureMode.TEXT) }
 
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            emptyHint = false
+            service.beginFileCapture(uri.toString())
+        }
+    }
+
     BackHandler { onBack() }
 
     LaunchedEffect(Unit) {
@@ -166,6 +175,9 @@ fun CaptureScreen(
                     onTextChange = {
                         text = it
                         emptyHint = false
+                    },
+                    onImportFile = {
+                        filePicker.launch(arrayOf("text/*", "application/octet-stream"))
                     },
                     emptyHint = emptyHint,
                     errorMessage = state.error?.message,
@@ -541,6 +553,7 @@ private fun WebViewArea(
 private fun TextComposer(
     text: String,
     onTextChange: (String) -> Unit,
+    onImportFile: () -> Unit,
     emptyHint: Boolean,
     errorMessage: String?,
     modifier: Modifier = Modifier,
@@ -550,11 +563,22 @@ private fun TextComposer(
             .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
     ) {
-        Text(
-            text = "正文",
-            style = MaterialTheme.typography.bodySmall,
-            color = MetaOnCanvas,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "正文",
+                style = MaterialTheme.typography.bodySmall,
+                color = MetaOnCanvas,
+            )
+            Spacer(Modifier.weight(1f))
+            QuietAction(
+                text = "从文件导入",
+                onClick = onImportFile,
+                testTag = "capture-import-file",
+            )
+        }
         Spacer(Modifier.height(6.dp))
         LrCard(
             modifier = Modifier

@@ -99,6 +99,7 @@ class UiSnapshotTest {
                         libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 5, true),
                         libraryItem("r2", "被折叠的公众号文章", SourceKind.URL, "微信公众号", 9, false),
                         libraryItem("r3", "粘贴的深读笔记", SourceKind.TEXT, "粘贴文本", 4, true),
+                        libraryItem("r4", "从文件导入的长文", SourceKind.FILE, "文件", 3, false),
                     ),
                     continueListening = libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 5, true)
                         .copy(lastOpenedAt = 1_000L, currentSegmentIndex = 2),
@@ -122,6 +123,16 @@ class UiSnapshotTest {
         composeRule.onNodeWithText("添加内容").performClick()
         composeRule.waitForIdle()
         captureSnapshot("capture-url-idle")
+    }
+
+    @Test
+    fun snapshot_captureTextComposer() {
+        render(FakeReadingService())
+        composeRule.onNodeWithText("添加内容").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("capture-paste-text").performClick()
+        composeRule.waitForIdle()
+        captureSnapshot("capture-text")
     }
 
     @Test

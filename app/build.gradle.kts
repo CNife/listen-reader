@@ -113,6 +113,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.okhttp)
 
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.ext.gfm.tables)
+    implementation(libs.commonmark.ext.yaml.front.matter)
+    implementation(libs.commonmark.ext.gfm.strikethrough)
+    implementation(libs.juniversalchardet)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)

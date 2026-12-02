@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -139,6 +140,30 @@ class TtsSettingsSectionTest {
         assertEquals("https://tts.example.test" to "self-secret", service.lastSelfSave)
         composeRule.onNodeWithTag("tts-status").assertTextContains("已配置")
         assertTrue(service.settings.value.stepFunKeyConfigured)
+    }
+
+    @Test
+    fun `saving an endpoint that normalizes to the saved value re-enables test`() {
+        val service = FakeReadingService(
+            initialSettings = SettingsState(
+                ttsModel = TtsModels.SELF,
+                selfEndpoint = "https://tts.example.test",
+            ),
+        )
+        setSection(service)
+
+        composeRule.onNodeWithTag("tts-endpoint").performScrollTo().performTextClearance()
+        composeRule.onNodeWithTag("tts-endpoint").performTextInput("https://tts.example.test/")
+        composeRule.onNodeWithTag("tts-test").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithTag("tts-unsaved").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("tts-save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("https://tts.example.test/" to "", service.lastSelfSave)
+        assertEquals("https://tts.example.test", service.settings.value.selfEndpoint)
+        composeRule.onNodeWithTag("tts-unsaved").assertDoesNotExist()
+        composeRule.onNodeWithTag("tts-test").performScrollTo().assertIsEnabled()
     }
 
     @Test

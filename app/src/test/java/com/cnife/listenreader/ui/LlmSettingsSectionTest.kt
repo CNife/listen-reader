@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -48,6 +49,28 @@ class LlmSettingsSectionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `saving an endpoint that normalizes to the saved value re-enables test`() {
+        val service = FakeReadingService()
+        setSection(service)
+
+        composeRule.onNodeWithTag("llm-endpoint").performScrollTo().performTextClearance()
+        composeRule.onNodeWithTag("llm-endpoint").performTextInput("https://openrouter.ai/api/v1 ")
+        composeRule.onNodeWithTag("llm-test").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithTag("llm-unsaved").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("llm-save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            Triple("https://openrouter.ai/api/v1 ", "", "openai/gpt-4.1-mini"),
+            service.lastLlmSave,
+        )
+        assertEquals("https://openrouter.ai/api/v1", service.settings.value.llmEndpoint)
+        composeRule.onNodeWithTag("llm-unsaved").assertDoesNotExist()
+        composeRule.onNodeWithTag("llm-test").performScrollTo().assertIsEnabled()
     }
 
     @Test

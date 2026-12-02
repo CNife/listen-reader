@@ -95,7 +95,10 @@ internal fun TtsSettingsContent(
     val unsaved = when (vendor) {
         TtsVendor.STEPFUN -> stepFunKeyInput.isNotBlank()
         TtsVendor.QWEN -> qwenKeyInput.isNotBlank()
-        TtsVendor.SELF -> selfEndpointInput != state.selfEndpoint || selfKeyInput.isNotBlank()
+        TtsVendor.SELF ->
+            selfEndpointInput.trim().trimEnd('/').ifBlank { SelfDefaults.BASE_URL } !=
+                state.selfEndpoint.trim().trimEnd('/').ifBlank { SelfDefaults.BASE_URL } ||
+                selfKeyInput.isNotBlank()
     }
 
     LrCard(

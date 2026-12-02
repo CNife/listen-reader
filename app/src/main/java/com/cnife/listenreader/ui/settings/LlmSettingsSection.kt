@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.cnife.listenreader.model.LlmDefaults
 import com.cnife.listenreader.service.SettingsState
 import com.cnife.listenreader.ui.components.LrCard
 import com.cnife.listenreader.ui.theme.Meta
@@ -85,8 +86,10 @@ fun LlmSettingsSection(
             ),
             canSave = endpoint.isNotBlank() || model.isNotBlank() || key.isNotBlank(),
             test = state.llmTest,
-            unsavedChanges = endpoint != state.llmEndpoint ||
-                model != state.llmModel ||
+            unsavedChanges = endpoint.trim().ifBlank { LlmDefaults.ENDPOINT } !=
+                state.llmEndpoint.trim().ifBlank { LlmDefaults.ENDPOINT } ||
+                model.trim().ifBlank { LlmDefaults.MODEL } !=
+                state.llmModel.trim().ifBlank { LlmDefaults.MODEL } ||
                 key.isNotBlank(),
             unsavedHintTag = "llm-unsaved",
             showClear = state.llmKeyConfigured,

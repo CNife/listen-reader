@@ -5,9 +5,11 @@ import android.view.View
 import com.cnife.listenreader.capture.ShareText
 import com.cnife.listenreader.core.RuleSegmenter
 import com.cnife.listenreader.model.L2Status
+import com.cnife.listenreader.model.LlmDefaults
 import com.cnife.listenreader.model.LibraryFilter
 import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.SegmentationSource
+import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
@@ -382,9 +384,10 @@ class FakeReadingService(
     }
     override fun saveSelfConfig(endpoint: String, key: String) {
         lastSelfSave = endpoint to key
+        val normalizedEndpoint = endpoint.trim().trimEnd('/')
         _settings.update {
             it.copy(
-                selfEndpoint = endpoint.ifBlank { it.selfEndpoint },
+                selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
                 selfKeyConfigured = key.isNotBlank() || it.selfKeyConfigured,
                 ttsMessage = "已保存自建服务配置",
             )
@@ -413,8 +416,8 @@ class FakeReadingService(
         lastLlmSave = Triple(endpoint, key, model)
         _settings.update {
             it.copy(
-                llmEndpoint = endpoint.ifBlank { it.llmEndpoint },
-                llmModel = model.ifBlank { it.llmModel },
+                llmEndpoint = endpoint.trim().ifBlank { LlmDefaults.ENDPOINT },
+                llmModel = model.trim().ifBlank { LlmDefaults.MODEL },
                 llmKeyConfigured = key.isNotBlank() || it.llmKeyConfigured,
                 llmMessage = "已保存 LLM 配置",
             )

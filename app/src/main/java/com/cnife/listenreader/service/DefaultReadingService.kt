@@ -17,6 +17,7 @@ import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.LlmDefaults
 import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
+import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentationSource
 import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
@@ -320,6 +321,7 @@ class DefaultReadingService(
             url = text,
             sessionId = sessionId,
             epoch = captureEpoch,
+            drafts = RuleSegmenter.segment(speechTitle(title), body),
         )
     }
 
@@ -361,49 +363,52 @@ class DefaultReadingService(
                 return@launch
             }
             if (epoch != captureEpoch) return@launch
-            withContext(Dispatchers.Default) {
-                applyFileContent(content, sessionId, epoch)
+            val prepared = withContext(Dispatchers.Default) {
+                prepareFileContent(content)
             }
-        }
-    }
-
-    private suspend fun applyFileContent(content: DocumentContent, sessionId: Int, epoch: Int) {
-        val name = content.name?.trim().orEmpty()
-        val parsed = if (isMarkdownName(name)) MarkdownText.parse(content.text) else null
-        val body = normalizeText(parsed?.body ?: content.text)
-        if (body.isBlank()) {
-            if (epoch == captureEpoch) {
+            if (epoch != captureEpoch) return@launch
+            if (prepared == null) {
                 _capture.update { it.copy(error = UiError("文件内容为空", ErrorKind.UNKNOWN)) }
+                return@launch
             }
-            return
-        }
-        val heading = parsed?.title
-        if (heading != null) {
             applyTextPreview(
-                title = heading,
-                body = body,
+                title = prepared.title,
+                body = prepared.body,
                 sourceKind = SourceKind.FILE,
                 sourceLabel = FILE_SOURCE_LABEL,
                 extractor = FILE_EXTRACTOR,
-                titleFromFileName = false,
+                titleFromFileName = prepared.titleFromFileName,
                 url = "",
                 sessionId = sessionId,
                 epoch = epoch,
+                drafts = prepared.drafts,
             )
-            return
+        }
+    }
+
+    private fun prepareFileContent(content: DocumentContent): PreparedFilePreview? {
+        val name = content.name?.trim().orEmpty()
+        val parsed = if (isMarkdownName(name)) MarkdownText.parse(content.text) else null
+        val body = normalizeText(parsed?.body ?: content.text)
+        if (body.isBlank()) return null
+        val heading = parsed?.title
+        if (heading != null) {
+            return PreparedFilePreview(
+                title = heading,
+                body = body,
+                titleFromFileName = false,
+                drafts = RuleSegmenter.segment(speechTitle(heading), body),
+            )
         }
         val (candidate, rest) = splitTextTitle(body)
         val hasTextTitle = candidate != TEXT_SOURCE_LABEL
-        applyTextPreview(
-            title = if (hasTextTitle) candidate else fileNameTitle(name),
+        val title = if (hasTextTitle) candidate else fileNameTitle(name)
+        val spokenTitle = if (hasTextTitle) speechTitle(title) else ""
+        return PreparedFilePreview(
+            title = title,
             body = if (hasTextTitle) rest else body,
-            sourceKind = SourceKind.FILE,
-            sourceLabel = FILE_SOURCE_LABEL,
-            extractor = FILE_EXTRACTOR,
             titleFromFileName = !hasTextTitle,
-            url = "",
-            sessionId = sessionId,
-            epoch = epoch,
+            drafts = RuleSegmenter.segment(spokenTitle, body),
         )
     }
 
@@ -417,10 +422,10 @@ class DefaultReadingService(
         url: String,
         sessionId: Int,
         epoch: Int,
+        drafts: List<SegmentDraft>,
     ) {
         if (epoch != captureEpoch) return
         val spokenTitle = if (titleFromFileName) "" else speechTitle(title)
-        val drafts = RuleSegmenter.segment(spokenTitle, body)
         val configured = scriptCleaner.isConfigured()
         val revision = _capture.value.previewRevision + 1
         _capture.value = CaptureState(
@@ -2165,6 +2170,13 @@ class DefaultReadingService(
         val TITLE_TERMINATORS = charArrayOf('。', '！', '？', '!', '?', '；', ';', '…')
     }
 }
+
+private data class PreparedFilePreview(
+    val title: String,
+    val body: String,
+    val titleFromFileName: Boolean,
+    val drafts: List<SegmentDraft>,
+)
 
 private fun PageSessionState.toUiState(): PageUiState = when (this) {
     is PageSessionState.Idle -> PageUiState.Idle

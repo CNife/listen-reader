@@ -11,7 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -37,6 +41,8 @@ internal fun CredentialEditor(
     fields: List<CredentialField>,
     canSave: Boolean,
     test: TestState,
+    unsavedChanges: Boolean,
+    unsavedHintTag: String,
     showClear: Boolean,
     onSave: () -> Unit,
     onTest: () -> Unit,
@@ -85,7 +91,7 @@ internal fun CredentialEditor(
             QuietAction(
                 text = if (test is TestState.Running) "测试中…" else "测试连接",
                 onClick = onTest,
-                enabled = test !is TestState.Running,
+                enabled = test !is TestState.Running && !unsavedChanges,
                 testTag = testTag,
             )
             if (showClear) {
@@ -93,6 +99,16 @@ internal fun CredentialEditor(
                     text = "清除 Key",
                     onClick = { showClearDialog = true },
                     testTag = clearTag,
+                )
+            }
+            if (unsavedChanges) {
+                Text(
+                    text = "先保存再测试",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .testTag(unsavedHintTag),
                 )
             }
         }

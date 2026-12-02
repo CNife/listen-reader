@@ -92,229 +92,238 @@ internal fun TtsSettingsContent(
     val vendor = TtsModels.vendorOf(state.ttsModel)
     val configured = state.activeTtsKeyConfigured
     val missingText = if (vendor == TtsVendor.SELF) "缺少地址" else "缺少 Key"
+    val unsaved = when (vendor) {
+        TtsVendor.STEPFUN -> stepFunKeyInput.isNotBlank()
+        TtsVendor.QWEN -> qwenKeyInput.isNotBlank()
+        TtsVendor.SELF -> selfEndpointInput != state.selfEndpoint || selfKeyInput.isNotBlank()
+    }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LrCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("tts-section"),
-            padding = PaddingValues(20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.activeVendorName,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = Ink,
-                        modifier = Modifier.testTag("tts-active-vendor"),
-                    )
-                    Text(
-                        text = state.ttsModel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Meta,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .testTag("tts-active-model"),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusDot(color = if (configured) RuleStrong else StickerOrange)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (configured) "已配置" else missingText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (configured) Meta else Ink,
-                        modifier = Modifier.testTag("tts-status"),
-                    )
-                }
-            }
-
-            if (!configured) {
-                Row(
+    LrCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("tts-section"),
+        padding = PaddingValues(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = state.activeVendorName,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = Ink,
+                    modifier = Modifier.testTag("tts-active-vendor"),
+                )
+                Text(
+                    text = state.ttsModel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Meta,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .background(Sunken, LrUtilityShape)
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .testTag("tts-warning"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StatusDot(color = StickerOrange)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "所选服务$missingText，朗读无法开始。填入并保存后立即生效。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Ink,
-                    )
-                }
+                        .padding(top = 2.dp)
+                        .testTag("tts-active-model"),
+                )
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(color = if (configured) RuleStrong else StickerOrange)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (configured) "已配置" else missingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (configured) Meta else Ink,
+                    modifier = Modifier.testTag("tts-status"),
+                )
+            }
+        }
 
-            SegmentedControl(
-                options = TtsVendor.entries.map { it.name to it.displayName },
-                selectedKey = vendor.name,
-                onSelect = { key ->
-                    TtsVendor.entries.firstOrNull { it.name == key }?.let { selected ->
-                        onModelChange(TtsModels.modelFor(selected))
-                    }
+        if (!configured) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .background(Sunken, LrUtilityShape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .testTag("tts-warning"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusDot(color = StickerOrange)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "所选服务$missingText，朗读无法开始。填入并保存后立即生效。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink,
+                )
+            }
+        }
+
+        SegmentedControl(
+            options = TtsVendor.entries.map { it.name to it.displayName },
+            selectedKey = vendor.name,
+            onSelect = { key ->
+                TtsVendor.entries.firstOrNull { it.name == key }?.let { selected ->
+                    onModelChange(TtsModels.modelFor(selected))
+                }
+            },
+            modifier = Modifier.padding(top = 14.dp),
+            tagPrefix = "tts-service",
+        )
+        Text(
+            text = "切换服务后，打开中的资源会用新服务重新合成音轨。",
+            style = MaterialTheme.typography.bodySmall,
+            color = Meta,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .testTag("tts-switch-hint"),
+        )
+
+        when (vendor) {
+            TtsVendor.STEPFUN -> CredentialEditor(
+                fields = listOf(
+                    CredentialField(
+                        value = stepFunKeyInput,
+                        onValueChange = { stepFunKeyInput = it },
+                        label = "StepFun API Key",
+                        testTag = "tts-key",
+                        placeholder = "sk-…",
+                        masked = true,
+                        supportingText = if (state.stepFunKeyConfigured) "留空保存不会改动已存 Key。" else null,
+                    ),
+                ),
+                canSave = stepFunKeyInput.isNotBlank(),
+                test = state.stepFunTest,
+                unsavedChanges = unsaved,
+                unsavedHintTag = "tts-unsaved",
+                showClear = state.stepFunKeyConfigured,
+                onSave = {
+                    onSaveStepFunKey(stepFunKeyInput)
+                    stepFunKeyInput = ""
                 },
-                modifier = Modifier.padding(top = 14.dp),
-                tagPrefix = "tts-service",
+                onTest = onTestStepFun,
+                onClear = { onClearCredential(TtsVendor.STEPFUN) },
+                saveTag = "tts-save",
+                testTag = "tts-test",
+                testStatusTag = "tts-test-status",
+                clearTag = "tts-clear-key",
+                clearTitle = "清除 StepFun Key？",
+                clearBody = "清除后需要重新填写 Key 才能继续朗读。",
+                clearConfirmTag = "tts-clear-confirm",
+                clearCancelTag = "tts-clear-cancel",
             )
+
+            TtsVendor.QWEN -> CredentialEditor(
+                fields = listOf(
+                    CredentialField(
+                        value = qwenKeyInput,
+                        onValueChange = { qwenKeyInput = it },
+                        label = "千问 API Key",
+                        testTag = "tts-key",
+                        placeholder = "sk-…",
+                        masked = true,
+                        supportingText = if (state.qwenKeyConfigured) "留空保存不会改动已存 Key。" else null,
+                    ),
+                ),
+                canSave = qwenKeyInput.isNotBlank(),
+                test = state.qwenTest,
+                unsavedChanges = unsaved,
+                unsavedHintTag = "tts-unsaved",
+                showClear = state.qwenKeyConfigured,
+                onSave = {
+                    onSaveQwenKey(qwenKeyInput)
+                    qwenKeyInput = ""
+                },
+                onTest = onTestQwen,
+                onClear = { onClearCredential(TtsVendor.QWEN) },
+                saveTag = "tts-save",
+                testTag = "tts-test",
+                testStatusTag = "tts-test-status",
+                clearTag = "tts-clear-key",
+                clearTitle = "清除千问 Key？",
+                clearBody = "清除后需要重新填写 Key 才能继续朗读。",
+                clearConfirmTag = "tts-clear-confirm",
+                clearCancelTag = "tts-clear-cancel",
+            )
+
+            TtsVendor.SELF -> CredentialEditor(
+                fields = listOf(
+                    CredentialField(
+                        value = selfEndpointInput,
+                        onValueChange = { selfEndpointInput = it },
+                        label = "服务地址",
+                        testTag = "tts-endpoint",
+                        placeholder = SelfDefaults.BASE_URL,
+                    ),
+                    CredentialField(
+                        value = selfKeyInput,
+                        onValueChange = { selfKeyInput = it },
+                        label = "服务 Key（可选）",
+                        testTag = "tts-key",
+                        placeholder = "服务端未开启鉴权时留空",
+                        masked = true,
+                        supportingText = if (state.selfKeyConfigured) "留空保存不会改动已存 Key。" else "服务端未开启鉴权时可留空。",
+                    ),
+                ),
+                canSave = selfEndpointInput.isNotBlank(),
+                test = state.selfTest,
+                unsavedChanges = unsaved,
+                unsavedHintTag = "tts-unsaved",
+                showClear = state.selfKeyConfigured,
+                onSave = {
+                    onSaveSelfConfig(selfEndpointInput, selfKeyInput)
+                    selfKeyInput = ""
+                },
+                onTest = onTestSelf,
+                onClear = { onClearCredential(TtsVendor.SELF) },
+                saveTag = "tts-save",
+                testTag = "tts-test",
+                testStatusTag = "tts-test-status",
+                clearTag = "tts-clear-key",
+                clearTitle = "清除自建服务 Key？",
+                clearBody = "清除后需要重新填写 Key 才能继续朗读。",
+                clearConfirmTag = "tts-clear-confirm",
+                clearCancelTag = "tts-clear-cancel",
+            )
+        }
+
+        state.ttsMessage?.let { message ->
             Text(
-                text = "切换服务后，打开中的资源会用新服务重新合成音轨。",
+                text = message,
                 style = MaterialTheme.typography.bodySmall,
                 color = Meta,
                 modifier = Modifier
                     .padding(top = 8.dp)
-                    .testTag("tts-switch-hint"),
+                    .testTag("tts-message"),
             )
+        }
 
-            when (vendor) {
-                TtsVendor.STEPFUN -> CredentialEditor(
-                    fields = listOf(
-                        CredentialField(
-                            value = stepFunKeyInput,
-                            onValueChange = { stepFunKeyInput = it },
-                            label = "StepFun API Key",
-                            testTag = "tts-key",
-                            placeholder = "sk-…",
-                            masked = true,
-                            supportingText = if (state.stepFunKeyConfigured) "留空保存不会改动已存 Key。" else null,
-                        ),
-                    ),
-                    canSave = stepFunKeyInput.isNotBlank(),
-                    test = state.stepFunTest,
-                    showClear = state.stepFunKeyConfigured,
-                    onSave = {
-                        onSaveStepFunKey(stepFunKeyInput)
-                        stepFunKeyInput = ""
-                    },
-                    onTest = onTestStepFun,
-                    onClear = { onClearCredential(TtsVendor.STEPFUN) },
-                    saveTag = "tts-save",
-                    testTag = "tts-test",
-                    testStatusTag = "tts-test-status",
-                    clearTag = "tts-clear-key",
-                    clearTitle = "清除 StepFun Key？",
-                    clearBody = "清除后需要重新填写 Key 才能继续朗读。",
-                    clearConfirmTag = "tts-clear-confirm",
-                    clearCancelTag = "tts-clear-cancel",
-                )
+        Spacer(Modifier.height(16.dp))
+        CardDivider()
+        Spacer(Modifier.height(16.dp))
 
-                TtsVendor.QWEN -> CredentialEditor(
-                    fields = listOf(
-                        CredentialField(
-                            value = qwenKeyInput,
-                            onValueChange = { qwenKeyInput = it },
-                            label = "千问 API Key",
-                            testTag = "tts-key",
-                            placeholder = "sk-…",
-                            masked = true,
-                            supportingText = if (state.qwenKeyConfigured) "留空保存不会改动已存 Key。" else null,
-                        ),
-                    ),
-                    canSave = qwenKeyInput.isNotBlank(),
-                    test = state.qwenTest,
-                    showClear = state.qwenKeyConfigured,
-                    onSave = {
-                        onSaveQwenKey(qwenKeyInput)
-                        qwenKeyInput = ""
-                    },
-                    onTest = onTestQwen,
-                    onClear = { onClearCredential(TtsVendor.QWEN) },
-                    saveTag = "tts-save",
-                    testTag = "tts-test",
-                    testStatusTag = "tts-test-status",
-                    clearTag = "tts-clear-key",
-                    clearTitle = "清除千问 Key？",
-                    clearBody = "清除后需要重新填写 Key 才能继续朗读。",
-                    clearConfirmTag = "tts-clear-confirm",
-                    clearCancelTag = "tts-clear-cancel",
-                )
-
-                TtsVendor.SELF -> CredentialEditor(
-                    fields = listOf(
-                        CredentialField(
-                            value = selfEndpointInput,
-                            onValueChange = { selfEndpointInput = it },
-                            label = "服务地址",
-                            testTag = "tts-endpoint",
-                            placeholder = SelfDefaults.BASE_URL,
-                        ),
-                        CredentialField(
-                            value = selfKeyInput,
-                            onValueChange = { selfKeyInput = it },
-                            label = "服务 Key（可选）",
-                            testTag = "tts-key",
-                            placeholder = "服务端未开启鉴权时留空",
-                            masked = true,
-                            supportingText = if (state.selfKeyConfigured) "留空保存不会改动已存 Key。" else "服务端未开启鉴权时可留空。",
-                        ),
-                    ),
-                    canSave = selfEndpointInput.isNotBlank(),
-                    test = state.selfTest,
-                    showClear = state.selfKeyConfigured,
-                    onSave = {
-                        onSaveSelfConfig(selfEndpointInput, selfKeyInput)
-                        selfKeyInput = ""
-                    },
-                    onTest = onTestSelf,
-                    onClear = { onClearCredential(TtsVendor.SELF) },
-                    saveTag = "tts-save",
-                    testTag = "tts-test",
-                    testStatusTag = "tts-test-status",
-                    clearTag = "tts-clear-key",
-                    clearTitle = "清除自建服务 Key？",
-                    clearBody = "清除后需要重新填写 Key 才能继续朗读。",
-                    clearConfirmTag = "tts-clear-confirm",
-                    clearCancelTag = "tts-clear-cancel",
-                )
-            }
-
-            state.ttsMessage?.let { message ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = message,
+                    text = "音色",
                     style = MaterialTheme.typography.bodySmall,
                     color = Meta,
+                )
+                Text(
+                    text = Voices.DISPLAY[state.voice] ?: state.voice,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink,
                     modifier = Modifier
-                        .padding(top = 8.dp)
-                        .testTag("tts-message"),
+                        .padding(top = 4.dp)
+                        .testTag("tts-current-voice"),
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-            CardDivider()
-            Spacer(Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "音色",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Meta,
-                    )
-                    Text(
-                        text = Voices.DISPLAY[state.voice] ?: state.voice,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Ink,
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .testTag("tts-current-voice"),
-                    )
-                }
-                QuietAction(
-                    text = "切换",
-                    onClick = { showVoiceSheet = true },
-                    testTag = "tts-voice-button",
-                )
-            }
+            QuietAction(
+                text = "切换",
+                onClick = { showVoiceSheet = true },
+                testTag = "tts-voice-button",
+            )
         }
     }
 

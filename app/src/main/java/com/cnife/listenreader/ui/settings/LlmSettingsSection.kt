@@ -85,6 +85,10 @@ fun LlmSettingsSection(
             ),
             canSave = endpoint.isNotBlank() || model.isNotBlank() || key.isNotBlank(),
             test = state.llmTest,
+            unsavedChanges = endpoint != state.llmEndpoint ||
+                model != state.llmModel ||
+                key.isNotBlank(),
+            unsavedHintTag = "llm-unsaved",
             showClear = state.llmKeyConfigured,
             onSave = {
                 onSave(endpoint, key, model)

@@ -19,6 +19,12 @@ object TtsModels {
         else -> TtsVendor.STEPFUN
     }
 
+    fun modelFor(vendor: TtsVendor): String = when (vendor) {
+        TtsVendor.STEPFUN -> MINI
+        TtsVendor.QWEN -> QWEN_FLASH
+        TtsVendor.SELF -> SELF
+    }
+
     fun normalize(model: String?): String =
         if (model != null && model in ALL) model else DEFAULT
 }

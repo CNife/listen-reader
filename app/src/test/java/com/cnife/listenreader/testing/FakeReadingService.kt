@@ -5,12 +5,15 @@ import android.view.View
 import com.cnife.listenreader.capture.ShareText
 import com.cnife.listenreader.core.RuleSegmenter
 import com.cnife.listenreader.model.L2Status
+import com.cnife.listenreader.model.LlmDefaults
 import com.cnife.listenreader.model.LibraryFilter
 import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.SegmentationSource
+import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
+import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.service.CaptureMode
 import com.cnife.listenreader.service.CaptureState
@@ -69,6 +72,8 @@ class FakeReadingService(
         private set
 
     var lastSavedQwenKey: String? = null
+    var lastClearedTtsVendor: TtsVendor? = null
+        private set
     var lastSelfSave: Pair<String, String>? = null
     var selfTestResult: TestState = TestState.Success("自建服务连接正常")
         private set
@@ -367,45 +372,61 @@ class FakeReadingService(
     }
 
     override fun saveStepFunKey(key: String) {
+        if (key.isBlank()) return
         lastSavedStepFunKey = key
-        _settings.update { it.copy(stepFunKeyConfigured = key.isNotBlank()) }
+        _settings.update { it.copy(stepFunKeyConfigured = true, ttsMessage = "已保存 StepFun Key") }
     }
 
     override fun saveQwenKey(key: String) {
+        if (key.isBlank()) return
         lastSavedQwenKey = key
-        _settings.update { it.copy(qwenKeyConfigured = key.isNotBlank()) }
+        _settings.update { it.copy(qwenKeyConfigured = true, ttsMessage = "已保存千问 Key") }
     }
     override fun saveSelfConfig(endpoint: String, key: String) {
         lastSelfSave = endpoint to key
+        val normalizedEndpoint = endpoint.trim().trimEnd('/')
         _settings.update {
             it.copy(
-                selfEndpoint = endpoint.ifBlank { it.selfEndpoint },
+                selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
                 selfKeyConfigured = key.isNotBlank() || it.selfKeyConfigured,
+                ttsMessage = "已保存自建服务配置",
             )
         }
     }
-    override fun clearSelfKey() {
+    override fun clearTtsCredential(vendor: TtsVendor) {
+        lastClearedTtsVendor = vendor
         _settings.update {
-            it.copy(
-                selfKeyConfigured = false,
-                message = "已清除自建服务 Key",
-            )
+            when (vendor) {
+                TtsVendor.STEPFUN -> it.copy(
+                    stepFunKeyConfigured = false,
+                    ttsMessage = "已清除 StepFun Key",
+                )
+                TtsVendor.QWEN -> it.copy(
+                    qwenKeyConfigured = false,
+                    ttsMessage = "已清除千问 Key",
+                )
+                TtsVendor.SELF -> it.copy(
+                    selfKeyConfigured = false,
+                    ttsMessage = "已清除自建服务 Key",
+                )
+            }
         }
     }
     override fun saveLlmConfig(endpoint: String, key: String, model: String) {
         lastLlmSave = Triple(endpoint, key, model)
         _settings.update {
             it.copy(
-                llmEndpoint = endpoint.ifBlank { it.llmEndpoint },
-                llmModel = model.ifBlank { it.llmModel },
+                llmEndpoint = endpoint.trim().ifBlank { LlmDefaults.ENDPOINT },
+                llmModel = model.trim().ifBlank { LlmDefaults.MODEL },
                 llmKeyConfigured = key.isNotBlank() || it.llmKeyConfigured,
+                llmMessage = "已保存 LLM 配置",
             )
         }
     }
 
-    override fun setLlmKey(key: String) {
-        llmKeyCleared = key.isBlank()
-        _settings.update { it.copy(llmKeyConfigured = key.isNotBlank()) }
+    override fun clearLlmKey() {
+        llmKeyCleared = true
+        _settings.update { it.copy(llmKeyConfigured = false, llmMessage = "已清除 LLM Key") }
     }
 
     override fun setThemeMode(mode: ThemeMode) {
@@ -444,7 +465,7 @@ class FakeReadingService(
         _settings.update {
             it.copy(
                 storage = com.cnife.listenreader.service.StorageUsage(storageUsage.activeBytes, 0),
-                message = "已清理旧音轨",
+                storageMessage = "已清理旧音轨",
             )
         }
     }

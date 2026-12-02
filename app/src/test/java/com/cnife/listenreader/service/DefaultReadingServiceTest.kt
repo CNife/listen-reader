@@ -1,9 +1,11 @@
 package com.cnife.listenreader.service
 
 import com.cnife.listenreader.model.ThemeMode
+import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.testing.FakeLibraryStore
 import com.cnife.listenreader.testing.FakeSettingsStore
 import com.cnife.listenreader.testing.testReadingService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -48,13 +50,13 @@ class DefaultReadingServiceTest {
         assertEquals("self-secret", settingsStore.selfKey())
         assertTrue(harness.service.settings.value.selfKeyConfigured)
 
-        harness.service.clearSelfKey()
+        harness.service.clearTtsCredential(TtsVendor.SELF)
         advanceUntilIdle()
 
         assertNull(settingsStore.selfKey())
         assertEquals("https://tts.example.test", harness.service.settings.value.selfEndpoint)
         assertFalse(harness.service.settings.value.selfKeyConfigured)
-        assertEquals("已清除自建服务 Key", harness.service.settings.value.message)
+        assertEquals("已清除自建服务 Key", harness.service.settings.value.ttsMessage)
         assertNull(harness.service.settings.value.error)
         harness.scope.cancel()
     }
@@ -70,13 +72,89 @@ class DefaultReadingServiceTest {
         assertTrue(harness.service.settings.value.selfKeyConfigured)
 
         settingsStore.failSelfConfig = true
-        harness.service.clearSelfKey()
+        harness.service.clearTtsCredential(TtsVendor.SELF)
         advanceUntilIdle()
 
         assertTrue(harness.service.settings.value.selfKeyConfigured)
-        assertNull(harness.service.settings.value.message)
+        assertNull(harness.service.settings.value.ttsMessage)
         assertNotNull(harness.service.settings.value.error)
         assertTrue(harness.service.settings.value.error!!.retryable)
+        harness.scope.cancel()
+    }
+
+    @Test
+    fun `blank tts key save keeps the stored credential`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        harness.service.saveStepFunKey("sk-stepfun")
+        advanceUntilIdle()
+        harness.service.saveStepFunKey("   ")
+        advanceUntilIdle()
+
+        assertEquals("sk-stepfun", settingsStore.stepFunKey())
+        assertTrue(harness.service.settings.value.stepFunKeyConfigured)
+        assertEquals("已保存 StepFun Key", harness.service.settings.value.ttsMessage)
+        harness.scope.cancel()
+    }
+
+    @Test
+    fun `clearing while a save write is pending leaves the store cleared`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        settingsStore.stepFunGate = CompletableDeferred()
+        harness.service.saveStepFunKey("sk-pending")
+        advanceUntilIdle()
+
+        harness.service.clearTtsCredential(TtsVendor.STEPFUN)
+        advanceUntilIdle()
+        settingsStore.stepFunGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(settingsStore.stepFunKey())
+        assertFalse(harness.service.settings.value.stepFunKeyConfigured)
+        assertEquals("已清除 StepFun Key", harness.service.settings.value.ttsMessage)
+        harness.scope.cancel()
+    }
+
+    @Test
+    fun `llm connection test clears a stale settings error`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        settingsStore.failSelfConfig = true
+        harness.service.clearTtsCredential(TtsVendor.SELF)
+        advanceUntilIdle()
+        assertNotNull(harness.service.settings.value.error)
+
+        harness.service.testLlm()
+        advanceUntilIdle()
+
+        assertNull(harness.service.settings.value.error)
+        harness.scope.cancel()
+    }
+
+    @Test
+    fun `clearing a tts credential removes the key and reports a scoped message`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        harness.service.saveQwenKey("sk-qwen")
+        advanceUntilIdle()
+        assertTrue(harness.service.settings.value.qwenKeyConfigured)
+
+        harness.service.clearTtsCredential(TtsVendor.QWEN)
+        advanceUntilIdle()
+
+        assertNull(settingsStore.qwenKey())
+        assertFalse(harness.service.settings.value.qwenKeyConfigured)
+        assertEquals("已清除千问 Key", harness.service.settings.value.ttsMessage)
+        assertNull(harness.service.settings.value.error)
         harness.scope.cancel()
     }
 

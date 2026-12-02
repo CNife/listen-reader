@@ -121,6 +121,9 @@ class DefaultReadingService(
     private var l2Epoch = 0
     private var l2Job: Job? = null
 
+    private var stepFunStoreJob: Job? = null
+    private var qwenStoreJob: Job? = null
+    private var selfStoreJob: Job? = null
     private var llmConfigSaveJob: Job? = null
 
     private var updateCheckJob: Job? = null
@@ -937,14 +940,16 @@ class DefaultReadingService(
     }
 
     override fun saveStepFunKey(key: String) {
-        scope.launch {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return
+        stepFunStoreJob = scope.launch {
             try {
-                settingsStore.setStepFunKey(key)
+                settingsStore.setStepFunKey(trimmed)
                 _settings.update {
                     it.copy(
-                        stepFunKeyConfigured = key.isNotBlank(),
+                        stepFunKeyConfigured = true,
                         error = null,
-                        message = if (key.isNotBlank()) "已保存 StepFun Key" else "已清除 StepFun Key",
+                        ttsMessage = "已保存 StepFun Key",
                     )
                 }
             } catch (c: CancellationException) {
@@ -952,6 +957,7 @@ class DefaultReadingService(
             } catch (t: Throwable) {
                 _settings.update {
                     it.copy(
+                        ttsMessage = null,
                         error = UiError("无法安全保存 StepFun Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -960,14 +966,16 @@ class DefaultReadingService(
     }
 
     override fun saveQwenKey(key: String) {
-        scope.launch {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return
+        qwenStoreJob = scope.launch {
             try {
-                settingsStore.setQwenKey(key)
+                settingsStore.setQwenKey(trimmed)
                 _settings.update {
                     it.copy(
-                        qwenKeyConfigured = key.isNotBlank(),
+                        qwenKeyConfigured = true,
                         error = null,
-                        message = if (key.isNotBlank()) "已保存千问 Key" else "已清除千问 Key",
+                        ttsMessage = "已保存千问 Key",
                     )
                 }
             } catch (c: CancellationException) {
@@ -975,6 +983,7 @@ class DefaultReadingService(
             } catch (t: Throwable) {
                 _settings.update {
                     it.copy(
+                        ttsMessage = null,
                         error = UiError("无法安全保存千问 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -990,11 +999,11 @@ class DefaultReadingService(
             it.copy(
                 selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
                 selfKeyConfigured = typedKey.isNotEmpty() || it.selfKeyConfigured,
-                message = "已保存自建服务配置",
+                ttsMessage = "已保存自建服务配置",
                 error = null,
             )
         }
-        scope.launch {
+        selfStoreJob = scope.launch {
             try {
                 val existingKey = settingsStore.selfKey()
                 val keyToStore = if (typedKey.isNotEmpty()) typedKey else existingKey
@@ -1005,7 +1014,7 @@ class DefaultReadingService(
                 _settings.update {
                     it.copy(
                         selfKeyConfigured = previousKeyConfigured,
-                        message = null,
+                        ttsMessage = null,
                         error = UiError("无法保存自建服务配置，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -1013,17 +1022,80 @@ class DefaultReadingService(
         }
     }
 
-    override fun clearSelfKey() {
+    override fun clearTtsCredential(vendor: TtsVendor) {
+        when (vendor) {
+            TtsVendor.STEPFUN -> clearStepFunKey()
+            TtsVendor.QWEN -> clearQwenKey()
+            TtsVendor.SELF -> clearSelfKey()
+        }
+    }
+
+    private fun clearStepFunKey() {
+        stepFunStoreJob?.cancel()
+        val previousConfigured = _settings.value.stepFunKeyConfigured
+        _settings.update {
+            it.copy(
+                stepFunKeyConfigured = false,
+                ttsMessage = "已清除 StepFun Key",
+                error = null,
+            )
+        }
+        stepFunStoreJob = scope.launch {
+            try {
+                settingsStore.setStepFunKey("")
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update {
+                    it.copy(
+                        stepFunKeyConfigured = previousConfigured,
+                        ttsMessage = null,
+                        error = UiError("无法清除 StepFun Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun clearQwenKey() {
+        qwenStoreJob?.cancel()
+        val previousConfigured = _settings.value.qwenKeyConfigured
+        _settings.update {
+            it.copy(
+                qwenKeyConfigured = false,
+                ttsMessage = "已清除千问 Key",
+                error = null,
+            )
+        }
+        qwenStoreJob = scope.launch {
+            try {
+                settingsStore.setQwenKey("")
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update {
+                    it.copy(
+                        qwenKeyConfigured = previousConfigured,
+                        ttsMessage = null,
+                        error = UiError("无法清除千问 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun clearSelfKey() {
+        selfStoreJob?.cancel()
         val endpoint = _settings.value.selfEndpoint
         val previousKeyConfigured = _settings.value.selfKeyConfigured
         _settings.update {
             it.copy(
                 selfKeyConfigured = false,
-                message = "已清除自建服务 Key",
+                ttsMessage = "已清除自建服务 Key",
                 error = null,
             )
         }
-        scope.launch {
+        selfStoreJob = scope.launch {
             try {
                 settingsStore.setSelfConfig(endpoint, null)
             } catch (c: CancellationException) {
@@ -1032,7 +1104,7 @@ class DefaultReadingService(
                 _settings.update {
                     it.copy(
                         selfKeyConfigured = previousKeyConfigured,
-                        message = null,
+                        ttsMessage = null,
                         error = UiError("无法清除自建服务 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -1050,7 +1122,7 @@ class DefaultReadingService(
                 llmEndpoint = normalizedEndpoint,
                 llmModel = normalizedModel,
                 llmKeyConfigured = typedKey.isNotEmpty() || it.llmKeyConfigured,
-                message = "已保存 LLM 配置",
+                llmMessage = "已保存 LLM 配置",
                 error = null,
             )
         }
@@ -1065,7 +1137,7 @@ class DefaultReadingService(
                 _settings.update {
                     it.copy(
                         llmKeyConfigured = previousKeyConfigured,
-                        message = null,
+                        llmMessage = null,
                         error = UiError("无法保存 LLM 配置，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -1073,27 +1145,28 @@ class DefaultReadingService(
         }
     }
 
-    override fun setLlmKey(key: String) {
+    override fun clearLlmKey() {
         val current = _settings.value
-        val trimmed = key.trim()
+        if (!current.llmKeyConfigured) return
+        llmConfigSaveJob?.cancel()
         _settings.update {
             it.copy(
-                llmKeyConfigured = trimmed.isNotEmpty(),
-                message = if (trimmed.isEmpty()) "已清除 LLM Key" else "已保存 LLM Key",
+                llmKeyConfigured = false,
+                llmMessage = "已清除 LLM Key",
                 error = null,
             )
         }
         llmConfigSaveJob = scope.launch {
             try {
-                settingsStore.setLlmConfig(current.llmEndpoint, current.llmModel, trimmed.ifEmpty { null })
+                settingsStore.setLlmConfig(current.llmEndpoint, current.llmModel, null)
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
                 _settings.update {
                     it.copy(
                         llmKeyConfigured = current.llmKeyConfigured,
-                        message = null,
-                        error = UiError("无法保存 LLM Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                        llmMessage = null,
+                        error = UiError("无法清除 LLM Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
             }
@@ -1132,6 +1205,7 @@ class DefaultReadingService(
     override fun testStepFun() {
         _settings.update { it.copy(stepFunTest = TestState.Running, error = null) }
         scope.launch {
+            stepFunStoreJob?.join()
             try {
                 val voice = Voices.normalizeForModel(TtsModels.MINI, _settings.value.voice)
                 val result = speechSynthesizer.testConnection(
@@ -1155,6 +1229,7 @@ class DefaultReadingService(
     override fun testQwen() {
         _settings.update { it.copy(qwenTest = TestState.Running, error = null) }
         scope.launch {
+            qwenStoreJob?.join()
             try {
                 val voice = Voices.normalizeForModel(TtsModels.QWEN_FLASH, _settings.value.voice)
                 val result = speechSynthesizer.testConnection(
@@ -1178,6 +1253,7 @@ class DefaultReadingService(
     override fun testSelf() {
         _settings.update { it.copy(selfTest = TestState.Running, error = null) }
         scope.launch {
+            selfStoreJob?.join()
             try {
                 val voice = Voices.normalizeForModel(TtsModels.SELF, _settings.value.voice)
                 val result = speechSynthesizer.testConnection(TtsModels.SELF, voice)
@@ -1196,18 +1272,24 @@ class DefaultReadingService(
     }
 
     override fun testLlm() {
-        _settings.update { it.copy(llmTest = TestState.Running) }
+        _settings.update { it.copy(llmTest = TestState.Running, error = null) }
         scope.launch {
             llmConfigSaveJob?.join()
-            val result = scriptCleaner.testConnection()
-            _settings.update {
-                it.copy(
-                    llmTest = if (result.ok) {
-                        TestState.Success(result.message)
-                    } else {
-                        TestState.Failure(result.message)
-                    },
-                )
+            try {
+                val result = scriptCleaner.testConnection()
+                _settings.update {
+                    it.copy(
+                        llmTest = if (result.ok) {
+                            TestState.Success(result.message)
+                        } else {
+                            TestState.Failure(result.message)
+                        },
+                    )
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update { it.copy(llmTest = TestState.Failure("连接测试失败，请稍后重试")) }
             }
         }
     }
@@ -1264,7 +1346,7 @@ class DefaultReadingService(
                     it.copy(
                         isClearing = false,
                         storage = usage,
-                        message = if (freed > 0) "已清理 ${freed / 1024} KB" else "没有可清理的旧音轨",
+                        storageMessage = if (freed > 0) "已清理 ${freed / 1024} KB" else "没有可清理的旧音轨",
                     )
                 }
             } catch (c: CancellationException) {

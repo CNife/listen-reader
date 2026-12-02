@@ -499,7 +499,7 @@ class TtsLifecycleTest {
         assertTrue(store.audioFile(RESOURCE_ID, TRACK_ID, 0).isFile)
         assertTrue(store.audioFile(OTHER_RESOURCE_ID, OTHER_TRACK_ID, 0).isFile)
         assertFalse(store.audioFile(RESOURCE_ID, OLD_TRACK_ID, 0).isFile)
-        assertTrue(settings.message.orEmpty().contains("已清理"))
+        assertTrue(settings.storageMessage.orEmpty().contains("已清理"))
     }
 
     @Test

@@ -239,9 +239,9 @@ class AppNavHostTest {
 
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("外观").assertIsDisplayed()
+        composeRule.onNodeWithText("外观").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithTag("theme-DARK").performClick()
+        composeRule.onNodeWithTag("theme-DARK").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         assertEquals(ThemeMode.DARK, service.lastThemeMode)

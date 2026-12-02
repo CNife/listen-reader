@@ -257,7 +257,10 @@ class FakeSettingsStore(
         state.update { it.copy(playbackSpeed = speed) }
     }
 
+    var stepFunGate: CompletableDeferred<Unit>? = null
+
     override suspend fun setStepFunKey(key: String) {
+        stepFunGate?.await()
         stepFunKey = key.ifBlank { null }
         state.update { it.copy(stepFunKeyConfigured = stepFunKey != null) }
     }
@@ -410,6 +413,7 @@ class FakeScriptCleaner(
     var configured: Boolean = false,
     var result: CleanResult = CleanResult.Failure("not configured", retryable = false),
     var testResult: ConnectionTestResult = ConnectionTestResult(false, "not configured"),
+    var testError: Throwable? = null,
     var gate: CompletableDeferred<Unit>? = null,
 ) : ScriptCleaner {
 
@@ -423,7 +427,10 @@ class FakeScriptCleaner(
         return result
     }
 
-    override suspend fun testConnection(): ConnectionTestResult = testResult
+    override suspend fun testConnection(): ConnectionTestResult {
+        testError?.let { throw it }
+        return testResult
+    }
 }
 
 class FakeSpeechSynthesizer(

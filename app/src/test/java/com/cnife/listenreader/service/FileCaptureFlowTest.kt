@@ -113,6 +113,8 @@ class FileCaptureFlowTest {
         assertEquals("我的标题", preview.title)
         assertFalse(preview.titleFromFileName)
         assertEquals("第一段足够长的正文内容。", preview.body)
+        assertEquals(1, preview.segmentDrafts.count { it.text == "我的标题" })
+        assertEquals("第一段足够长的正文内容。", preview.segmentDrafts[1].text)
     }
 
     @Test

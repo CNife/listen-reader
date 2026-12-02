@@ -403,12 +403,13 @@ class DefaultReadingService(
         val (candidate, rest) = splitTextTitle(body)
         val hasTextTitle = candidate != TEXT_SOURCE_LABEL
         val title = if (hasTextTitle) candidate else fileNameTitle(name)
+        val previewBody = if (hasTextTitle) rest else body
         val spokenTitle = if (hasTextTitle) speechTitle(title) else ""
         return PreparedFilePreview(
             title = title,
-            body = if (hasTextTitle) rest else body,
+            body = previewBody,
             titleFromFileName = !hasTextTitle,
-            drafts = RuleSegmenter.segment(spokenTitle, body),
+            drafts = RuleSegmenter.segment(spokenTitle, previewBody),
         )
     }
 

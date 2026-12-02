@@ -121,6 +121,9 @@ class DefaultReadingService(
     private var l2Epoch = 0
     private var l2Job: Job? = null
 
+    private var stepFunStoreJob: Job? = null
+    private var qwenStoreJob: Job? = null
+    private var selfStoreJob: Job? = null
     private var llmConfigSaveJob: Job? = null
 
     private var updateCheckJob: Job? = null
@@ -939,7 +942,7 @@ class DefaultReadingService(
     override fun saveStepFunKey(key: String) {
         val trimmed = key.trim()
         if (trimmed.isEmpty()) return
-        scope.launch {
+        stepFunStoreJob = scope.launch {
             try {
                 settingsStore.setStepFunKey(trimmed)
                 _settings.update {
@@ -965,7 +968,7 @@ class DefaultReadingService(
     override fun saveQwenKey(key: String) {
         val trimmed = key.trim()
         if (trimmed.isEmpty()) return
-        scope.launch {
+        qwenStoreJob = scope.launch {
             try {
                 settingsStore.setQwenKey(trimmed)
                 _settings.update {
@@ -1000,7 +1003,7 @@ class DefaultReadingService(
                 error = null,
             )
         }
-        scope.launch {
+        selfStoreJob = scope.launch {
             try {
                 val existingKey = settingsStore.selfKey()
                 val keyToStore = if (typedKey.isNotEmpty()) typedKey else existingKey
@@ -1036,7 +1039,7 @@ class DefaultReadingService(
                 error = null,
             )
         }
-        scope.launch {
+        stepFunStoreJob = scope.launch {
             try {
                 settingsStore.setStepFunKey("")
             } catch (c: CancellationException) {
@@ -1062,7 +1065,7 @@ class DefaultReadingService(
                 error = null,
             )
         }
-        scope.launch {
+        qwenStoreJob = scope.launch {
             try {
                 settingsStore.setQwenKey("")
             } catch (c: CancellationException) {
@@ -1089,7 +1092,7 @@ class DefaultReadingService(
                 error = null,
             )
         }
-        scope.launch {
+        selfStoreJob = scope.launch {
             try {
                 settingsStore.setSelfConfig(endpoint, null)
             } catch (c: CancellationException) {
@@ -1198,6 +1201,7 @@ class DefaultReadingService(
     override fun testStepFun() {
         _settings.update { it.copy(stepFunTest = TestState.Running, error = null) }
         scope.launch {
+            stepFunStoreJob?.join()
             try {
                 val voice = Voices.normalizeForModel(TtsModels.MINI, _settings.value.voice)
                 val result = speechSynthesizer.testConnection(
@@ -1221,6 +1225,7 @@ class DefaultReadingService(
     override fun testQwen() {
         _settings.update { it.copy(qwenTest = TestState.Running, error = null) }
         scope.launch {
+            qwenStoreJob?.join()
             try {
                 val voice = Voices.normalizeForModel(TtsModels.QWEN_FLASH, _settings.value.voice)
                 val result = speechSynthesizer.testConnection(
@@ -1244,6 +1249,7 @@ class DefaultReadingService(
     override fun testSelf() {
         _settings.update { it.copy(selfTest = TestState.Running, error = null) }
         scope.launch {
+            selfStoreJob?.join()
             try {
                 val voice = Voices.normalizeForModel(TtsModels.SELF, _settings.value.voice)
                 val result = speechSynthesizer.testConnection(TtsModels.SELF, voice)

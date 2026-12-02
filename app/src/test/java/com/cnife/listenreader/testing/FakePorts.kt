@@ -257,7 +257,10 @@ class FakeSettingsStore(
         state.update { it.copy(playbackSpeed = speed) }
     }
 
+    var stepFunGate: CompletableDeferred<Unit>? = null
+
     override suspend fun setStepFunKey(key: String) {
+        stepFunGate?.await()
         stepFunKey = key.ifBlank { null }
         state.update { it.copy(stepFunKeyConfigured = stepFunKey != null) }
     }

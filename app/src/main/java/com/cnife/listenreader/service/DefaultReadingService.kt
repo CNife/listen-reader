@@ -1031,6 +1031,7 @@ class DefaultReadingService(
     }
 
     private fun clearStepFunKey() {
+        stepFunStoreJob?.cancel()
         val previousConfigured = _settings.value.stepFunKeyConfigured
         _settings.update {
             it.copy(
@@ -1057,6 +1058,7 @@ class DefaultReadingService(
     }
 
     private fun clearQwenKey() {
+        qwenStoreJob?.cancel()
         val previousConfigured = _settings.value.qwenKeyConfigured
         _settings.update {
             it.copy(
@@ -1083,6 +1085,7 @@ class DefaultReadingService(
     }
 
     private fun clearSelfKey() {
+        selfStoreJob?.cancel()
         val endpoint = _settings.value.selfEndpoint
         val previousKeyConfigured = _settings.value.selfKeyConfigured
         _settings.update {
@@ -1145,6 +1148,7 @@ class DefaultReadingService(
     override fun clearLlmKey() {
         val current = _settings.value
         if (!current.llmKeyConfigured) return
+        llmConfigSaveJob?.cancel()
         _settings.update {
             it.copy(
                 llmKeyConfigured = false,
@@ -1268,7 +1272,7 @@ class DefaultReadingService(
     }
 
     override fun testLlm() {
-        _settings.update { it.copy(llmTest = TestState.Running) }
+        _settings.update { it.copy(llmTest = TestState.Running, error = null) }
         scope.launch {
             llmConfigSaveJob?.join()
             try {

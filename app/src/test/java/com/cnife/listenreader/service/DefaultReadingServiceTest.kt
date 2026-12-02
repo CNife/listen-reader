@@ -5,6 +5,7 @@ import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.testing.FakeLibraryStore
 import com.cnife.listenreader.testing.FakeSettingsStore
 import com.cnife.listenreader.testing.testReadingService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -95,6 +96,27 @@ class DefaultReadingServiceTest {
         assertEquals("sk-stepfun", settingsStore.stepFunKey())
         assertTrue(harness.service.settings.value.stepFunKeyConfigured)
         assertEquals("已保存 StepFun Key", harness.service.settings.value.ttsMessage)
+        harness.scope.cancel()
+    }
+
+    @Test
+    fun `clearing while a save write is pending leaves the store cleared`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        settingsStore.stepFunGate = CompletableDeferred()
+        harness.service.saveStepFunKey("sk-pending")
+        advanceUntilIdle()
+
+        harness.service.clearTtsCredential(TtsVendor.STEPFUN)
+        advanceUntilIdle()
+        settingsStore.stepFunGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(settingsStore.stepFunKey())
+        assertFalse(harness.service.settings.value.stepFunKeyConfigured)
+        assertEquals("已清除 StepFun Key", harness.service.settings.value.ttsMessage)
         harness.scope.cancel()
     }
 

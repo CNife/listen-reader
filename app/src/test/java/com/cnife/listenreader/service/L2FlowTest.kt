@@ -267,6 +267,24 @@ class L2FlowTest {
     }
 
     @Test
+    fun `test llm reports failure instead of getting stuck when probe throws`() = runTest {
+        val cleaner = FakeScriptCleaner(
+            configured = true,
+            testError = IllegalStateException("preference file corrupted"),
+        )
+        val harness = createHarness(cleaner)
+        advanceUntilIdle()
+
+        harness.service.testLlm()
+        advanceUntilIdle()
+
+        val failure = harness.service.settings.value.llmTest
+        assertTrue(failure is TestState.Failure)
+        assertEquals("连接测试失败，请稍后重试", (failure as TestState.Failure).message)
+        harness.scope.cancel()
+    }
+
+    @Test
     fun `saving llm config with blank key keeps the stored key`() = runTest {
         val settings = FakeSettingsStore()
         settings.setLlmConfig("http://old.example/v1", "old-model", "sk-existing")

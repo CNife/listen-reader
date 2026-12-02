@@ -1271,15 +1271,21 @@ class DefaultReadingService(
         _settings.update { it.copy(llmTest = TestState.Running) }
         scope.launch {
             llmConfigSaveJob?.join()
-            val result = scriptCleaner.testConnection()
-            _settings.update {
-                it.copy(
-                    llmTest = if (result.ok) {
-                        TestState.Success(result.message)
-                    } else {
-                        TestState.Failure(result.message)
-                    },
-                )
+            try {
+                val result = scriptCleaner.testConnection()
+                _settings.update {
+                    it.copy(
+                        llmTest = if (result.ok) {
+                            TestState.Success(result.message)
+                        } else {
+                            TestState.Failure(result.message)
+                        },
+                    )
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update { it.copy(llmTest = TestState.Failure("连接测试失败，请稍后重试")) }
             }
         }
     }

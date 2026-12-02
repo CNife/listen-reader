@@ -410,6 +410,7 @@ class FakeScriptCleaner(
     var configured: Boolean = false,
     var result: CleanResult = CleanResult.Failure("not configured", retryable = false),
     var testResult: ConnectionTestResult = ConnectionTestResult(false, "not configured"),
+    var testError: Throwable? = null,
     var gate: CompletableDeferred<Unit>? = null,
 ) : ScriptCleaner {
 
@@ -423,7 +424,10 @@ class FakeScriptCleaner(
         return result
     }
 
-    override suspend fun testConnection(): ConnectionTestResult = testResult
+    override suspend fun testConnection(): ConnectionTestResult {
+        testError?.let { throw it }
+        return testResult
+    }
 }
 
 class FakeSpeechSynthesizer(

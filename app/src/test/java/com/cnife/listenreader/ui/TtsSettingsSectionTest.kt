@@ -167,6 +167,29 @@ class TtsSettingsSectionTest {
     }
 
     @Test
+    fun `blank self endpoint hides the unsaved guidance and clear dialog copy is accurate`() {
+        val service = FakeReadingService(
+            initialSettings = SettingsState(
+                ttsModel = TtsModels.SELF,
+                selfEndpoint = "https://tts.example.test",
+                selfKeyConfigured = true,
+            ),
+        )
+        setSection(service)
+
+        composeRule.onNodeWithTag("tts-endpoint").performScrollTo().performTextClearance()
+        composeRule.onNodeWithTag("tts-save").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("tts-test").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("tts-unsaved").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("tts-clear-key").performScrollTo().performClick()
+        composeRule.onNodeWithText("清除后，若服务端开启了鉴权，需要重新填写 Key 才能继续朗读。")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("tts-clear-cancel").performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
     fun `clearing a credential asks for confirmation and resets the summary`() {
         val service = FakeReadingService(
             initialSettings = SettingsState(stepFunKeyConfigured = true),

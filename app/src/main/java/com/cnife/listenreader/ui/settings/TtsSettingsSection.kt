@@ -281,7 +281,7 @@ internal fun TtsSettingsContent(
                 testStatusTag = "tts-test-status",
                 clearTag = "tts-clear-key",
                 clearTitle = "清除自建服务 Key？",
-                clearBody = "清除后需要重新填写 Key 才能继续朗读。",
+                clearBody = "清除后，若服务端开启了鉴权，需要重新填写 Key 才能继续朗读。",
                 clearConfirmTag = "tts-clear-confirm",
                 clearCancelTag = "tts-clear-cancel",
             )

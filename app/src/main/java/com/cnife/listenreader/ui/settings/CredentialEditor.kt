@@ -101,7 +101,7 @@ internal fun CredentialEditor(
                     testTag = clearTag,
                 )
             }
-            if (unsavedChanges) {
+            if (unsavedChanges && canSave) {
                 Text(
                     text = "先保存再测试",
                     style = MaterialTheme.typography.bodySmall,

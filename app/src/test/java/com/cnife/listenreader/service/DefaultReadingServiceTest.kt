@@ -121,6 +121,24 @@ class DefaultReadingServiceTest {
     }
 
     @Test
+    fun `llm connection test clears a stale settings error`() = runTest {
+        val settingsStore = FakeSettingsStore()
+        val harness = createService(settingsStore = settingsStore)
+        advanceUntilIdle()
+
+        settingsStore.failSelfConfig = true
+        harness.service.clearTtsCredential(TtsVendor.SELF)
+        advanceUntilIdle()
+        assertNotNull(harness.service.settings.value.error)
+
+        harness.service.testLlm()
+        advanceUntilIdle()
+
+        assertNull(harness.service.settings.value.error)
+        harness.scope.cancel()
+    }
+
+    @Test
     fun `clearing a tts credential removes the key and reports a scoped message`() = runTest {
         val settingsStore = FakeSettingsStore()
         val harness = createService(settingsStore = settingsStore)

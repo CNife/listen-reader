@@ -1,5 +1,6 @@
 package com.cnife.listenreader.core
 
+import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,5 +48,36 @@ class TextFileDecoderTest {
     fun `too many control characters are rejected`() {
         val bytes = ByteArray(64) { 0x01 } + "abc".toByteArray(Charsets.UTF_8)
         assertNull(TextFileDecoder.decode(bytes, null))
+    }
+
+    @Test
+    fun `streaming decode matches byte decode for gbk content`() {
+        val text = "你好世界，这是一段中文。"
+        val bytes = text.toByteArray(Charset.forName("GBK"))
+        assertEquals(text, TextFileDecoder.decode({ ByteArrayInputStream(bytes) }, TextFileDecoder.detect(bytes)))
+    }
+
+    @Test
+    fun `streaming decode reads across buffer boundaries`() {
+        val text = "跨缓冲区读取的分段文本。\n\n".repeat(1000)
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        assertEquals(text, TextFileDecoder.decode({ ByteArrayInputStream(bytes) }, TextFileDecoder.detect(bytes)))
+    }
+
+    @Test
+    fun `streaming decode strips a utf8 bom`() {
+        val text = "流式解码去除 BOM"
+        val bytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + text.toByteArray(Charsets.UTF_8)
+        assertEquals(text, TextFileDecoder.decode({ ByteArrayInputStream(bytes) }, null))
+    }
+
+    @Test
+    fun `streaming decode rejects invalid utf8 without detection`() {
+        assertNull(TextFileDecoder.decode({ ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28)) }, null))
+    }
+
+    @Test
+    fun `streaming decode of an empty stream is empty`() {
+        assertEquals("", TextFileDecoder.decode({ ByteArrayInputStream(ByteArray(0)) }, null))
     }
 }

@@ -105,6 +105,22 @@ class MarkdownTextTest {
     }
 
     @Test
+    fun `heading after the first block stays in the body`() {
+        val document = MarkdownText.parse(
+            """
+            开场白段落。
+
+            # 后记
+
+            收尾。
+            """.trimIndent(),
+        )
+
+        assertNull(document.title)
+        assertEquals("开场白段落。\n\n后记\n\n收尾。", document.body)
+    }
+
+    @Test
     fun `heading nested in a blockquote stays in the body`() {
         val document = MarkdownText.parse(
             """

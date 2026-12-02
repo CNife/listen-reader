@@ -460,8 +460,10 @@ class DefaultReadingService(
         if (configured) startL2(captureEpoch, title, body, spokenTitle)
     }
 
-    private fun normalizeText(text: String): String =
-        text.replace("\r\n", "\n").replace('\r', '\n').trim()
+    private fun normalizeText(text: String): String {
+        val normalized = if ('\r' in text) text.replace("\r\n", "\n").replace('\r', '\n') else text
+        return normalized.trim()
+    }
 
     private fun clearPendingExtraction() {
         pendingMarkdown = null

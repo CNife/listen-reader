@@ -1,42 +1,51 @@
 package com.cnife.listenreader.core
 
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.io.InputStreamReader
 import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
 import org.mozilla.universalchardet.UniversalDetector
 
 object TextFileDecoder {
 
-    fun decode(bytes: ByteArray): String? = decode(bytes, detect(bytes))
+    fun decode(bytes: ByteArray): String? = decode({ ByteArrayInputStream(bytes) }, detect(bytes))
 
-    internal fun decode(bytes: ByteArray, detected: Charset?): String? {
-        if (bytes.isEmpty()) return ""
-        val utf8 = strictDecode(bytes, Charsets.UTF_8)
+    fun decode(open: () -> InputStream, detected: Charset?): String? {
+        val utf8 = streamDecode(open, Charsets.UTF_8)
         val chosen = when {
             detected == null -> utf8
             utf8 != null && detected.isLegacySingleByte() -> utf8
-            else -> strictDecode(bytes, detected) ?: utf8
+            else -> streamDecode(open, detected) ?: utf8
         } ?: return null
         val text = chosen.removePrefix("\uFEFF")
         return text.takeIf(::isReadable)
     }
 
-    private fun detect(bytes: ByteArray): Charset? {
+    internal fun decode(bytes: ByteArray, detected: Charset?): String? =
+        decode({ ByteArrayInputStream(bytes) }, detected)
+
+    fun detect(sample: ByteArray): Charset? {
         val detector = UniversalDetector(null)
-        detector.handleData(bytes, 0, bytes.size)
+        detector.handleData(sample, 0, sample.size)
         detector.dataEnd()
         val name = detector.detectedCharset
         detector.reset()
         return name?.let { runCatching { Charset.forName(it) }.getOrNull() }
     }
 
-    private fun strictDecode(bytes: ByteArray, charset: Charset): String? = try {
-        charset.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes))
-            .toString()
+    private fun streamDecode(open: () -> InputStream, charset: Charset): String? = try {
+        open().use { input ->
+            val reader = InputStreamReader(input, charset)
+            val out = StringBuilder()
+            val buffer = CharArray(STREAM_BUFFER_CHARS)
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                out.append(buffer, 0, count)
+            }
+            val text = out.toString()
+            if (text.contains('\uFFFD')) null else text
+        }
     } catch (e: CharacterCodingException) {
         null
     }
@@ -63,5 +72,6 @@ object TextFileDecoder {
         "WINDOWS-1252",
     )
 
+    private const val STREAM_BUFFER_CHARS = 8192
     private const val CONTROL_PERCENT = 2
 }

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cnife.listenreader.service.ports.DocumentReadException
 import java.io.File
+import java.nio.charset.Charset
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,6 +54,24 @@ class ContentDocumentReaderTest {
     @Test
     fun `production limit is one hundred megabytes`() {
         assertEquals(100L * 1024 * 1024, ContentDocumentReader.MAX_FILE_BYTES)
+    }
+
+    @Test
+    fun `gbk text file is streamed and decoded with its charset`() = runBlocking {
+        val text = "GBK 编码的流式读取内容。"
+        val file = tempFolder.newFile("gbk.txt").apply { writeText(text, Charset.forName("GBK")) }
+        val reader = ContentDocumentReader(resolver)
+        val content = reader.read(Uri.fromFile(file).toString())
+        assertEquals(text, content.text)
+    }
+
+    @Test
+    fun `file exceeding the memory budget is rejected`() = runBlocking {
+        val file = tempFolder.newFile("budget.txt").apply { writeText("足够触发堆预算检查的中文文本内容。") }
+        val reader = ContentDocumentReader(resolver, availableHeapBytes = { 64L })
+        val error = runCatching { reader.read(Uri.fromFile(file).toString()) }.exceptionOrNull()
+        assertTrue(error is DocumentReadException)
+        assertEquals(ContentDocumentReader.MEMORY_MESSAGE, error?.message)
     }
 
     @Test

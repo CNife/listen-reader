@@ -54,8 +54,11 @@ object MarkdownText {
     private fun firstHeading(node: Node): Heading? {
         var child = node.firstChild
         while (child != null) {
-            if (child is Heading) return child
-            child = child.next
+            if (child is YamlFrontMatterBlock) {
+                child = child.next
+                continue
+            }
+            return child as? Heading
         }
         return null
     }

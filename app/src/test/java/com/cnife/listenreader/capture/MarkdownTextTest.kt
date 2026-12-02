@@ -105,6 +105,20 @@ class MarkdownTextTest {
     }
 
     @Test
+    fun `heading nested in a blockquote stays in the body`() {
+        val document = MarkdownText.parse(
+            """
+            > # 引用中的标题
+
+            正文。
+            """.trimIndent(),
+        )
+
+        assertNull(document.title)
+        assertEquals("引用中的标题\n\n正文。", document.body)
+    }
+
+    @Test
     fun `document without heading has no title`() {
         val document = MarkdownText.parse("只有正文，没有标题。")
         assertNull(document.title)

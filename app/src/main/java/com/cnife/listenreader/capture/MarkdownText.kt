@@ -55,7 +55,6 @@ object MarkdownText {
         var child = node.firstChild
         while (child != null) {
             if (child is Heading) return child
-            firstHeading(child)?.let { return it }
             child = child.next
         }
         return null

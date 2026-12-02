@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -318,6 +319,7 @@ class DefaultReadingService(
             titleFromFileName = false,
             url = text,
             sessionId = sessionId,
+            epoch = captureEpoch,
         )
     }
 
@@ -359,16 +361,20 @@ class DefaultReadingService(
                 return@launch
             }
             if (epoch != captureEpoch) return@launch
-            applyFileContent(content, sessionId)
+            withContext(Dispatchers.Default) {
+                applyFileContent(content, sessionId, epoch)
+            }
         }
     }
 
-    private fun applyFileContent(content: DocumentContent, sessionId: Int) {
+    private suspend fun applyFileContent(content: DocumentContent, sessionId: Int, epoch: Int) {
         val name = content.name?.trim().orEmpty()
         val parsed = if (isMarkdownName(name)) MarkdownText.parse(content.text) else null
         val body = normalizeText(parsed?.body ?: content.text)
         if (body.isBlank()) {
-            _capture.update { it.copy(error = UiError("文件内容为空", ErrorKind.UNKNOWN)) }
+            if (epoch == captureEpoch) {
+                _capture.update { it.copy(error = UiError("文件内容为空", ErrorKind.UNKNOWN)) }
+            }
             return
         }
         val heading = parsed?.title
@@ -382,6 +388,7 @@ class DefaultReadingService(
                 titleFromFileName = false,
                 url = "",
                 sessionId = sessionId,
+                epoch = epoch,
             )
             return
         }
@@ -396,6 +403,7 @@ class DefaultReadingService(
             titleFromFileName = !hasTextTitle,
             url = "",
             sessionId = sessionId,
+            epoch = epoch,
         )
     }
 
@@ -408,7 +416,9 @@ class DefaultReadingService(
         titleFromFileName: Boolean,
         url: String,
         sessionId: Int,
+        epoch: Int,
     ) {
+        if (epoch != captureEpoch) return
         val spokenTitle = if (titleFromFileName) "" else speechTitle(title)
         val drafts = RuleSegmenter.segment(spokenTitle, body)
         val configured = scriptCleaner.isConfigured()

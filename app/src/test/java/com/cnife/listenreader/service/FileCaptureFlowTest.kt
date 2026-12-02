@@ -47,6 +47,7 @@ class FileCaptureFlowTest {
         awaitState { !service.library.value.isLoading }
 
         service.beginFileCapture("content://docs/1")
+        awaitState { service.capture.value.preview != null }
 
         val preview = service.capture.value.preview!!
         assertEquals("文件标题", preview.title)
@@ -82,6 +83,7 @@ class FileCaptureFlowTest {
         awaitState { !service.library.value.isLoading }
 
         service.beginFileCapture("content://docs/2")
+        awaitState { service.capture.value.preview != null }
 
         val preview = service.capture.value.preview!!
         assertEquals("我的笔记", preview.title)
@@ -105,6 +107,7 @@ class FileCaptureFlowTest {
         awaitState { !service.library.value.isLoading }
 
         service.beginFileCapture("content://docs/3")
+        awaitState { service.capture.value.preview != null }
 
         val preview = service.capture.value.preview!!
         assertEquals("我的标题", preview.title)

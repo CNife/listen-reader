@@ -164,6 +164,7 @@ class L2FlowTest {
         assertEquals(L2Status.SUCCEEDED, harness.service.capture.value.preview?.l2Status)
 
         harness.service.updatePreviewBody("修改后的正文足够长的句子。")
+        advanceUntilIdle()
 
         val preview = harness.service.capture.value.preview!!
         assertEquals(SegmentationSource.RULE, preview.segmentation)

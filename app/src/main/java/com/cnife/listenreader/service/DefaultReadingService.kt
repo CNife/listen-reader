@@ -763,13 +763,13 @@ class DefaultReadingService(
                 val current = state.preview ?: return@update state
                 state.copy(
                     preview = current.copy(
-                        segmentDrafts = RuleSegmenter.segment(spokenTitle(current), current.body),
                         segmentation = SegmentationSource.RULE,
                         l2Status = L2Status.NOT_CONFIGURED,
                         l2Error = NO_LLM_MESSAGE,
                     ),
                 )
             }
+            scheduleRuleDrafts()
             return
         }
         startL2(captureEpoch, preview.title, preview.body, spokenTitle(preview))
@@ -783,6 +783,7 @@ class DefaultReadingService(
                 preview = rebuildPreview(preview.copy(titleFromFileName = false), title = title),
             )
         }
+        scheduleRuleDrafts()
     }
 
     override fun updatePreviewBody(body: String) {
@@ -791,6 +792,7 @@ class DefaultReadingService(
             val preview = state.preview ?: return@update state
             state.copy(preview = rebuildPreview(preview, body = body))
         }
+        scheduleRuleDrafts()
     }
 
     override fun saveCapture(): String? {
@@ -816,18 +818,30 @@ class DefaultReadingService(
             }
         }
         val body = preview.body.trim()
-        val drafts = preview.segmentDrafts.ifEmpty { RuleSegmenter.segment(spokenTitle(preview), body) }
-        if (drafts.isEmpty()) {
-            _capture.update {
-                it.copy(error = UiError("正文为空，无法保存", ErrorKind.UNKNOWN))
-            }
-            return null
-        }
         val resourceId = UUID.randomUUID().toString()
         val epoch = captureEpoch
         _capture.update { it.copy(isSaving = true, error = null, savedResourceId = null) }
         scope.launch {
             try {
+                val drafts = if (preview.segmentation == SegmentationSource.RULE) {
+                    withContext(computeDispatcher) {
+                        RuleSegmenter.segment(spokenTitle(preview), body)
+                    }
+                } else {
+                    preview.segmentDrafts
+                }
+                if (drafts.isEmpty()) {
+                    if (epoch == captureEpoch) {
+                        _capture.update {
+                            it.copy(
+                                isSaving = false,
+                                savedResourceId = null,
+                                error = UiError("正文为空，无法保存", ErrorKind.UNKNOWN),
+                            )
+                        }
+                    }
+                    return@launch
+                }
                 val now = timeProvider.now()
                 val resource = Resource(
                     id = resourceId,
@@ -2102,14 +2116,28 @@ class DefaultReadingService(
             title = title,
             body = body,
             charCount = body.length,
-            segmentDrafts = RuleSegmenter.segment(
-                if (preview.titleFromFileName) "" else speechTitle(title),
-                body,
-            ),
             segmentation = SegmentationSource.RULE,
             l2Status = if (unconfigured) L2Status.NOT_CONFIGURED else L2Status.NOT_RUN,
             l2Error = if (unconfigured) NO_LLM_MESSAGE else null,
         )
+    }
+
+    private fun scheduleRuleDrafts() {
+        val preview = _capture.value.preview ?: return
+        l2Job = scope.launch {
+            val drafts = withContext(computeDispatcher) {
+                RuleSegmenter.segment(spokenTitle(preview), preview.body)
+            }
+            _capture.update { state ->
+                val current = state.preview ?: return@update state
+                if (current.title != preview.title || current.body != preview.body ||
+                    current.segmentation != SegmentationSource.RULE
+                ) {
+                    return@update state
+                }
+                state.copy(preview = current.copy(segmentDrafts = drafts))
+            }
+        }
     }
 
     private fun speechTitle(title: String): String =

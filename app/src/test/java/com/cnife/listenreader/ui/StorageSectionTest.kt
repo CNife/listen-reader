@@ -13,7 +13,7 @@ import com.cnife.listenreader.service.SettingsState
 import com.cnife.listenreader.service.StorageUsage
 import com.cnife.listenreader.testing.FakeReadingService
 import com.cnife.listenreader.ui.settings.SettingsScreen
-import com.cnife.listenreader.ui.settings.StorageContent
+import com.cnife.listenreader.ui.settings.StorageBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,7 +33,7 @@ class StorageSectionTest {
         var cleared = false
         composeRule.setContent {
             ListenReaderTheme {
-                StorageContent(
+                StorageBody(
                     state = SettingsState(storage = StorageUsage(4 * 1024L, 2 * 1024L)),
                     onClear = { cleared = true },
                 )
@@ -58,7 +58,7 @@ class StorageSectionTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("storage-section").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("maintenance-section").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("storage-old-bytes").assertTextContains("3.0 KB", substring = true)
         composeRule.onNodeWithTag("storage-clear").performScrollTo().performClick()
         composeRule.waitForIdle()

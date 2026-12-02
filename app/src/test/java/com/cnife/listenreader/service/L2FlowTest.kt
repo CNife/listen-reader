@@ -281,7 +281,7 @@ class L2FlowTest {
         assertEquals("sk-existing", settings.llmKey())
         assertTrue(harness.service.settings.value.llmKeyConfigured)
 
-        harness.service.setLlmKey("")
+        harness.service.clearLlmKey()
         advanceUntilIdle()
         assertNull(settings.llmKey())
         assertFalse(harness.service.settings.value.llmKeyConfigured)

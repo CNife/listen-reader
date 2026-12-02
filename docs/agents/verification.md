@@ -31,12 +31,13 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `player-no-key.png` | 播放页无音频状态 |
 | `voice-sheet.png` | 音色选择弹层 |
 | `voice-sheet-dark.png` | 深色主题音色选择弹层 |
-| `settings-top.png` | 设置页顶部：外观与朗读服务 |
-| `settings-dark.png` | 深色主题设置页（预取档位与 BYOK 状态） |
-| `settings-font-scale-2x.png` | 设置页在 2.0× 字体缩放下的分段控件与服务卡 |
-| `settings-update.png` | 设置页版本区块（自动检查开关、远端版本信息与检查结果） |
-| `settings-self-card.png` | 设置页自建服务卡（地址、可选 Key、保存与连接测试） |
-| `settings-self-key.png` | 设置页自建服务卡（Key 已配置：加密状态文案与清除 Key 入口） |
+| `settings-top.png` | 设置页顶部：当前朗读服务、凭据表单与播放偏好 |
+| `settings-dark.png` | 深色主题设置页（服务摘要、凭据表单与播放偏好） |
+| `settings-missing-key.png` | 设置页缺少 Key 的告警形态（服务卡内的提示条与禁用保存） |
+| `settings-font-scale-2x.png` | 设置页在 2.0× 字体缩放下的服务选择、凭据表单与播放偏好 |
+| `settings-update.png` | 设置页维护卡（存储清理、自动检查开关、远端版本信息与检查结果） |
+| `settings-self-card.png` | 设置页自建服务表单（地址、可选 Key、保存与连接测试） |
+| `settings-self-key.png` | 设置页自建服务表单（Key 已配置：清除 Key 入口与音色） |
 | `player-font-scale-2x.png` | 播放页在 2.0× 字体缩放下的 dock 与正文 |
 | `voice-font-scale-2x.png` | 音色弹层在 2.0× 字体缩放下的单选行与完成按钮 |
 

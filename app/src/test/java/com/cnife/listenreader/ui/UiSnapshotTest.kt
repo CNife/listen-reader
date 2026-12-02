@@ -28,6 +28,7 @@ import com.cnife.listenreader.model.SegmentationSource
 import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
+import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.service.CaptureMode
 import com.cnife.listenreader.service.CaptureState
 import com.cnife.listenreader.service.LibraryState
@@ -298,8 +299,16 @@ class UiSnapshotTest {
         )
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("预取").performScrollTo()
+        composeRule.onNodeWithTag("prefetch-6").performScrollTo()
         captureSnapshot("settings-dark")
+    }
+
+    @Test
+    fun snapshot_settingsMissingKey() {
+        render(FakeReadingService())
+        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.waitForIdle()
+        captureSnapshot("settings-missing-key")
     }
 
     @Test
@@ -426,6 +435,8 @@ class UiSnapshotTest {
         render(
             FakeReadingService(
                 initialSettings = SettingsState(
+                    ttsModel = TtsModels.SELF,
+                    voice = Voices.SERENA,
                     stepFunKeyConfigured = true,
                     selfEndpoint = "http://100.88.88.56:8090",
                 ),
@@ -433,7 +444,7 @@ class UiSnapshotTest {
         )
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("self-save").performScrollTo()
+        composeRule.onNodeWithTag("tts-save").performScrollTo()
         composeRule.waitForIdle()
         captureSnapshot("settings-self-card")
     }
@@ -443,6 +454,8 @@ class UiSnapshotTest {
         render(
             FakeReadingService(
                 initialSettings = SettingsState(
+                    ttsModel = TtsModels.SELF,
+                    voice = Voices.SERENA,
                     selfEndpoint = SelfDefaults.BASE_URL,
                     selfKeyConfigured = true,
                 ),
@@ -450,7 +463,7 @@ class UiSnapshotTest {
         )
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("self-save").performScrollTo()
+        composeRule.onNodeWithTag("tts-save").performScrollTo()
         composeRule.waitForIdle()
         captureSnapshot("settings-self-key")
     }

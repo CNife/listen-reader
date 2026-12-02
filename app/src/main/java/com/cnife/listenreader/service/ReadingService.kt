@@ -64,9 +64,9 @@ interface ReadingService {
     fun saveStepFunKey(key: String)
     fun saveQwenKey(key: String)
     fun saveSelfConfig(endpoint: String, key: String)
-    fun clearSelfKey()
+    fun clearTtsCredential(vendor: TtsVendor)
     fun saveLlmConfig(endpoint: String, key: String, model: String)
-    fun setLlmKey(key: String)
+    fun clearLlmKey()
     fun setThemeMode(mode: ThemeMode)
     fun setPrefetchCount(count: Int)
     fun testStepFun()
@@ -196,7 +196,9 @@ data class SettingsState(
     val auditionVoice: String? = null,
     val isAuditioning: Boolean = false,
     val auditionError: String? = null,
-    val message: String? = null,
+    val ttsMessage: String? = null,
+    val llmMessage: String? = null,
+    val storageMessage: String? = null,
     val error: UiError? = null,
     val update: UpdateState = UpdateState(),
 ) {

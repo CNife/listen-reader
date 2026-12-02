@@ -1,6 +1,6 @@
 package com.cnife.listenreader.ui.settings
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -8,62 +8,40 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cnife.listenreader.service.ReadingService
 import com.cnife.listenreader.service.UpdateCheckState
 import com.cnife.listenreader.service.UpdateState
 import com.cnife.listenreader.ui.components.CardDivider
-import com.cnife.listenreader.ui.components.LrCard
 import com.cnife.listenreader.ui.components.QuietAction
-import com.cnife.listenreader.ui.components.SectionLabel
 import com.cnife.listenreader.ui.components.SegmentedControl
-import com.cnife.listenreader.ui.components.openExternalUrl
 import com.cnife.listenreader.ui.theme.Ink
 import com.cnife.listenreader.ui.theme.Meta
 
 @Composable
-fun UpdateSection(service: ReadingService) {
-    val state by service.settings.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    UpdateContent(
-        update = state.update,
-        onAutoCheckChange = service::setAutoCheckUpdate,
-        onCheck = service::checkForUpdate,
-        onOpen = { url -> openExternalUrl(context, url) },
-    )
-}
-
-@Composable
-internal fun UpdateContent(
+internal fun UpdateBody(
     update: UpdateState,
     onAutoCheckChange: (Boolean) -> Unit,
     onCheck: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
-    LrCard(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("update-section"),
-        padding = PaddingValues(20.dp),
     ) {
-        SettingsSectionTitle("版本")
+        MaintenanceRow(
+            label = "版本",
+            value = "v${update.currentVersion}",
+            valueTag = "update-current",
+        )
         Text(
-            text = "当前版本 v${update.currentVersion}",
+            text = "自动检查更新",
             style = MaterialTheme.typography.bodySmall,
             color = Meta,
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .testTag("update-current"),
-        )
-        SectionLabel(
-            text = "自动检查更新",
             modifier = Modifier.padding(top = 16.dp),
         )
         SegmentedControl(

@@ -59,28 +59,7 @@ fun SettingsScreen(service: ReadingService, onBack: () -> Unit) {
             }
 
             SectionLabel(
-                text = "外观",
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            SegmentedControl(
-                options = listOf(
-                    ThemeMode.SYSTEM.name to "跟随系统",
-                    ThemeMode.LIGHT.name to "浅色",
-                    ThemeMode.DARK.name to "深色",
-                ),
-                selectedKey = state.themeMode.name,
-                onSelect = { key ->
-                    ThemeMode.entries.firstOrNull { it.name == key }?.let(service::setThemeMode)
-                },
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 8.dp),
-                tagPrefix = "theme",
-            )
-
-            Spacer(Modifier.height(24.dp))
-            SectionLabel(
-                text = "朗读服务",
+                text = "朗读",
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             Column(
@@ -88,22 +67,32 @@ fun SettingsScreen(service: ReadingService, onBack: () -> Unit) {
                     .padding(horizontal = 20.dp)
                     .padding(top = 8.dp),
             ) {
-                StepFunSettingsSection(service = service)
+                TtsSettingsSection(service = service)
+                Spacer(Modifier.height(12.dp))
+                PlaybackSettingsSection(service = service)
             }
 
             Spacer(Modifier.height(24.dp))
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            SectionLabel(
+                text = "清洗",
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 8.dp),
+            ) {
                 LlmSettingsSection(
                     state = state,
                     onSave = service::saveLlmConfig,
                     onTest = service::testLlm,
-                    onClearKey = { service.setLlmKey("") },
+                    onClearKey = service::clearLlmKey,
                 )
             }
 
             Spacer(Modifier.height(24.dp))
             SectionLabel(
-                text = "预取",
+                text = "外观",
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             LrCard(
@@ -112,44 +101,31 @@ fun SettingsScreen(service: ReadingService, onBack: () -> Unit) {
                     .padding(top = 8.dp),
                 padding = PaddingValues(20.dp),
             ) {
-                Text(
-                    text = "预取句数",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Ink,
-                )
                 SegmentedControl(
                     options = listOf(
-                        "0" to "关闭",
-                        "2" to "2",
-                        "4" to "4",
-                        "6" to "6",
-                        "8" to "8",
+                        ThemeMode.SYSTEM.name to "跟随系统",
+                        ThemeMode.LIGHT.name to "浅色",
+                        ThemeMode.DARK.name to "深色",
                     ),
-                    selectedKey = state.prefetchCount.toString(),
-                    onSelect = { key -> key.toIntOrNull()?.let(service::setPrefetchCount) },
-                    modifier = Modifier.padding(top = 12.dp),
-                    tagPrefix = "prefetch",
-                )
-                Text(
-                    text = if (state.prefetchCount == 0) {
-                        "预取已关闭。"
-                    } else {
-                        "播放当前句时预先合成后面 ${state.prefetchCount} 句，最多并行 2 句。"
+                    selectedKey = state.themeMode.name,
+                    onSelect = { key ->
+                        ThemeMode.entries.firstOrNull { it.name == key }?.let(service::setThemeMode)
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Meta,
-                    modifier = Modifier.padding(top = 12.dp),
+                    tagPrefix = "theme",
                 )
             }
 
             Spacer(Modifier.height(24.dp))
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                StorageSection(service = service)
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                UpdateSection(service = service)
+            SectionLabel(
+                text = "维护",
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 8.dp),
+            ) {
+                MaintenanceSection(service = service)
             }
         }
     }

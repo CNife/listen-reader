@@ -937,14 +937,16 @@ class DefaultReadingService(
     }
 
     override fun saveStepFunKey(key: String) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return
         scope.launch {
             try {
-                settingsStore.setStepFunKey(key)
+                settingsStore.setStepFunKey(trimmed)
                 _settings.update {
                     it.copy(
-                        stepFunKeyConfigured = key.isNotBlank(),
+                        stepFunKeyConfigured = true,
                         error = null,
-                        message = if (key.isNotBlank()) "已保存 StepFun Key" else "已清除 StepFun Key",
+                        ttsMessage = "已保存 StepFun Key",
                     )
                 }
             } catch (c: CancellationException) {
@@ -952,6 +954,7 @@ class DefaultReadingService(
             } catch (t: Throwable) {
                 _settings.update {
                     it.copy(
+                        ttsMessage = null,
                         error = UiError("无法安全保存 StepFun Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -960,14 +963,16 @@ class DefaultReadingService(
     }
 
     override fun saveQwenKey(key: String) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return
         scope.launch {
             try {
-                settingsStore.setQwenKey(key)
+                settingsStore.setQwenKey(trimmed)
                 _settings.update {
                     it.copy(
-                        qwenKeyConfigured = key.isNotBlank(),
+                        qwenKeyConfigured = true,
                         error = null,
-                        message = if (key.isNotBlank()) "已保存千问 Key" else "已清除千问 Key",
+                        ttsMessage = "已保存千问 Key",
                     )
                 }
             } catch (c: CancellationException) {
@@ -975,6 +980,7 @@ class DefaultReadingService(
             } catch (t: Throwable) {
                 _settings.update {
                     it.copy(
+                        ttsMessage = null,
                         error = UiError("无法安全保存千问 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -990,7 +996,7 @@ class DefaultReadingService(
             it.copy(
                 selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
                 selfKeyConfigured = typedKey.isNotEmpty() || it.selfKeyConfigured,
-                message = "已保存自建服务配置",
+                ttsMessage = "已保存自建服务配置",
                 error = null,
             )
         }
@@ -1005,7 +1011,7 @@ class DefaultReadingService(
                 _settings.update {
                     it.copy(
                         selfKeyConfigured = previousKeyConfigured,
-                        message = null,
+                        ttsMessage = null,
                         error = UiError("无法保存自建服务配置，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -1013,13 +1019,73 @@ class DefaultReadingService(
         }
     }
 
-    override fun clearSelfKey() {
+    override fun clearTtsCredential(vendor: TtsVendor) {
+        when (vendor) {
+            TtsVendor.STEPFUN -> clearStepFunKey()
+            TtsVendor.QWEN -> clearQwenKey()
+            TtsVendor.SELF -> clearSelfKey()
+        }
+    }
+
+    private fun clearStepFunKey() {
+        val previousConfigured = _settings.value.stepFunKeyConfigured
+        _settings.update {
+            it.copy(
+                stepFunKeyConfigured = false,
+                ttsMessage = "已清除 StepFun Key",
+                error = null,
+            )
+        }
+        scope.launch {
+            try {
+                settingsStore.setStepFunKey("")
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update {
+                    it.copy(
+                        stepFunKeyConfigured = previousConfigured,
+                        ttsMessage = null,
+                        error = UiError("无法清除 StepFun Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun clearQwenKey() {
+        val previousConfigured = _settings.value.qwenKeyConfigured
+        _settings.update {
+            it.copy(
+                qwenKeyConfigured = false,
+                ttsMessage = "已清除千问 Key",
+                error = null,
+            )
+        }
+        scope.launch {
+            try {
+                settingsStore.setQwenKey("")
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update {
+                    it.copy(
+                        qwenKeyConfigured = previousConfigured,
+                        ttsMessage = null,
+                        error = UiError("无法清除千问 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun clearSelfKey() {
         val endpoint = _settings.value.selfEndpoint
         val previousKeyConfigured = _settings.value.selfKeyConfigured
         _settings.update {
             it.copy(
                 selfKeyConfigured = false,
-                message = "已清除自建服务 Key",
+                ttsMessage = "已清除自建服务 Key",
                 error = null,
             )
         }
@@ -1032,7 +1098,7 @@ class DefaultReadingService(
                 _settings.update {
                     it.copy(
                         selfKeyConfigured = previousKeyConfigured,
-                        message = null,
+                        ttsMessage = null,
                         error = UiError("无法清除自建服务 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -1050,7 +1116,7 @@ class DefaultReadingService(
                 llmEndpoint = normalizedEndpoint,
                 llmModel = normalizedModel,
                 llmKeyConfigured = typedKey.isNotEmpty() || it.llmKeyConfigured,
-                message = "已保存 LLM 配置",
+                llmMessage = "已保存 LLM 配置",
                 error = null,
             )
         }
@@ -1065,7 +1131,7 @@ class DefaultReadingService(
                 _settings.update {
                     it.copy(
                         llmKeyConfigured = previousKeyConfigured,
-                        message = null,
+                        llmMessage = null,
                         error = UiError("无法保存 LLM 配置，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
@@ -1073,27 +1139,27 @@ class DefaultReadingService(
         }
     }
 
-    override fun setLlmKey(key: String) {
+    override fun clearLlmKey() {
         val current = _settings.value
-        val trimmed = key.trim()
+        if (!current.llmKeyConfigured) return
         _settings.update {
             it.copy(
-                llmKeyConfigured = trimmed.isNotEmpty(),
-                message = if (trimmed.isEmpty()) "已清除 LLM Key" else "已保存 LLM Key",
+                llmKeyConfigured = false,
+                llmMessage = "已清除 LLM Key",
                 error = null,
             )
         }
         llmConfigSaveJob = scope.launch {
             try {
-                settingsStore.setLlmConfig(current.llmEndpoint, current.llmModel, trimmed.ifEmpty { null })
+                settingsStore.setLlmConfig(current.llmEndpoint, current.llmModel, null)
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
                 _settings.update {
                     it.copy(
                         llmKeyConfigured = current.llmKeyConfigured,
-                        message = null,
-                        error = UiError("无法保存 LLM Key，请重试", ErrorKind.UNKNOWN, retryable = true),
+                        llmMessage = null,
+                        error = UiError("无法清除 LLM Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
             }
@@ -1264,7 +1330,7 @@ class DefaultReadingService(
                     it.copy(
                         isClearing = false,
                         storage = usage,
-                        message = if (freed > 0) "已清理 ${freed / 1024} KB" else "没有可清理的旧音轨",
+                        storageMessage = if (freed > 0) "已清理 ${freed / 1024} KB" else "没有可清理的旧音轨",
                     )
                 }
             } catch (c: CancellationException) {

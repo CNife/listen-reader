@@ -2,6 +2,7 @@ package com.cnife.listenreader.service
 
 import android.content.Context
 import android.view.View
+import com.cnife.listenreader.capture.MarkdownText
 import com.cnife.listenreader.capture.ShareText
 import com.cnife.listenreader.core.AppVersion
 import com.cnife.listenreader.core.ErrorKind
@@ -26,6 +27,9 @@ import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.service.ports.AppSettings
 import com.cnife.listenreader.service.ports.AuditionPlayer
 import com.cnife.listenreader.service.ports.CleanResult
+import com.cnife.listenreader.service.ports.DocumentContent
+import com.cnife.listenreader.service.ports.DocumentReadException
+import com.cnife.listenreader.service.ports.DocumentReader
 import com.cnife.listenreader.service.ports.LibraryStore
 import com.cnife.listenreader.service.ports.PageExtraction
 import com.cnife.listenreader.service.ports.PageExtractionException
@@ -67,6 +71,7 @@ class DefaultReadingService(
     private val scriptCleaner: ScriptCleaner,
     private val speechSynthesizer: SpeechSynthesizer,
     private val libraryStore: LibraryStore,
+    private val documentReader: DocumentReader,
     private val playbackEngine: PlaybackEngine,
     private val settingsStore: SettingsStore,
     private val timeProvider: TimeProvider,
@@ -272,9 +277,7 @@ class DefaultReadingService(
     override fun beginUrlCapture(url: String?) {
         captureEpoch++
         invalidateL2()
-        pendingMarkdown = null
-        pendingHtml = null
-        pendingPageText = null
+        clearPendingExtraction()
         val requested = url?.trim().orEmpty()
         _capture.value = CaptureState(
             mode = CaptureMode.URL,
@@ -292,11 +295,9 @@ class DefaultReadingService(
     override fun beginTextCapture(text: String) {
         captureEpoch++
         invalidateL2()
-        pendingMarkdown = null
-        pendingHtml = null
-        pendingPageText = null
+        clearPendingExtraction()
         val sessionId = _capture.value.sessionId + 1
-        val normalized = text.replace("\r\n", "\n").replace('\r', '\n').trim()
+        val normalized = normalizeText(text)
         if (normalized.isBlank()) {
             _capture.value = CaptureState(
                 mode = CaptureMode.TEXT,
@@ -308,16 +309,117 @@ class DefaultReadingService(
             return
         }
         val (title, body) = splitTextTitle(normalized)
-        val drafts = RuleSegmenter.segment(speechTitle(title), body)
+        applyTextPreview(
+            title = title,
+            body = body,
+            sourceKind = SourceKind.TEXT,
+            sourceLabel = TEXT_SOURCE_LABEL,
+            extractor = TEXT_EXTRACTOR,
+            titleFromFileName = false,
+            url = text,
+            sessionId = sessionId,
+        )
+    }
+
+    override fun beginFileCapture(uri: String) {
+        captureEpoch++
+        invalidateL2()
+        clearPendingExtraction()
+        val sessionId = _capture.value.sessionId + 1
+        _capture.value = CaptureState(
+            mode = CaptureMode.TEXT,
+            page = PageUiState.Idle,
+            sessionId = sessionId,
+        )
+        val epoch = captureEpoch
+        scope.launch {
+            val content = try {
+                documentReader.read(uri)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: DocumentReadException) {
+                if (epoch == captureEpoch) {
+                    _capture.update {
+                        it.copy(
+                            error = UiError(
+                                e.message ?: FILE_READ_FAILURE,
+                                ErrorKind.UNKNOWN,
+                                retryable = true,
+                            ),
+                        )
+                    }
+                }
+                return@launch
+            } catch (t: Throwable) {
+                if (epoch == captureEpoch) {
+                    _capture.update {
+                        it.copy(error = UiError(FILE_READ_FAILURE, ErrorKind.UNKNOWN, retryable = true))
+                    }
+                }
+                return@launch
+            }
+            if (epoch != captureEpoch) return@launch
+            applyFileContent(content, sessionId)
+        }
+    }
+
+    private fun applyFileContent(content: DocumentContent, sessionId: Int) {
+        val name = content.name?.trim().orEmpty()
+        val parsed = if (isMarkdownName(name)) MarkdownText.parse(content.text) else null
+        val body = normalizeText(parsed?.body ?: content.text)
+        if (body.isBlank()) {
+            _capture.update { it.copy(error = UiError("文件内容为空", ErrorKind.UNKNOWN)) }
+            return
+        }
+        val heading = parsed?.title
+        if (heading != null) {
+            applyTextPreview(
+                title = heading,
+                body = body,
+                sourceKind = SourceKind.FILE,
+                sourceLabel = FILE_SOURCE_LABEL,
+                extractor = FILE_EXTRACTOR,
+                titleFromFileName = false,
+                url = "",
+                sessionId = sessionId,
+            )
+            return
+        }
+        val (candidate, rest) = splitTextTitle(body)
+        val hasTextTitle = candidate != TEXT_SOURCE_LABEL
+        applyTextPreview(
+            title = if (hasTextTitle) candidate else fileNameTitle(name),
+            body = if (hasTextTitle) rest else body,
+            sourceKind = SourceKind.FILE,
+            sourceLabel = FILE_SOURCE_LABEL,
+            extractor = FILE_EXTRACTOR,
+            titleFromFileName = !hasTextTitle,
+            url = "",
+            sessionId = sessionId,
+        )
+    }
+
+    private fun applyTextPreview(
+        title: String,
+        body: String,
+        sourceKind: SourceKind,
+        sourceLabel: String,
+        extractor: String,
+        titleFromFileName: Boolean,
+        url: String,
+        sessionId: Int,
+    ) {
+        val spokenTitle = if (titleFromFileName) "" else speechTitle(title)
+        val drafts = RuleSegmenter.segment(spokenTitle, body)
         val configured = scriptCleaner.isConfigured()
         val revision = _capture.value.previewRevision + 1
         _capture.value = CaptureState(
             mode = CaptureMode.TEXT,
-            url = text,
+            url = url,
             page = PageUiState.Idle,
             extraction = ExtractionInfo(
                 title = title,
-                extractor = TEXT_EXTRACTOR,
+                extractor = extractor,
                 score = 1.0,
                 confidence = 1.0,
                 needsExpand = false,
@@ -330,18 +432,32 @@ class DefaultReadingService(
                 segmentation = SegmentationSource.RULE,
                 l2Status = if (configured) L2Status.RUNNING else L2Status.NOT_CONFIGURED,
                 l2Error = if (configured) null else NO_LLM_MESSAGE,
-                sourceKind = SourceKind.TEXT,
-                sourceLabel = TEXT_SOURCE_LABEL,
-                extractor = TEXT_EXTRACTOR,
+                sourceKind = sourceKind,
+                sourceLabel = sourceLabel,
+                extractor = extractor,
                 score = 1.0,
+                titleFromFileName = titleFromFileName,
             ),
             sessionId = sessionId,
             previewRevision = revision,
         )
-        if (configured) {
-            startL2(captureEpoch, title, body)
-        }
+        if (configured) startL2(captureEpoch, title, body, spokenTitle)
     }
+
+    private fun normalizeText(text: String): String =
+        text.replace("\r\n", "\n").replace('\r', '\n').trim()
+
+    private fun clearPendingExtraction() {
+        pendingMarkdown = null
+        pendingHtml = null
+        pendingPageText = null
+    }
+
+    private fun isMarkdownName(name: String): Boolean =
+        name.endsWith(".md", ignoreCase = true) || name.endsWith(".markdown", ignoreCase = true)
+
+    private fun fileNameTitle(name: String): String =
+        name.substringBeforeLast('.', name).trim().ifBlank { FILE_SOURCE_LABEL }
 
     override fun handleShareIntent(text: String) {
         val url = ShareText.firstUrl(text)
@@ -367,9 +483,7 @@ class DefaultReadingService(
         val normalized = ShareText.normalizeUrl(raw) ?: return false
         captureEpoch++
         invalidateL2()
-        pendingMarkdown = null
-        pendingHtml = null
-        pendingPageText = null
+        clearPendingExtraction()
         _capture.update {
             it.copy(
                 mode = CaptureMode.URL,
@@ -388,9 +502,7 @@ class DefaultReadingService(
     override fun reloadPage() {
         val state = _capture.value
         if (state.mode != CaptureMode.URL || state.url.isBlank()) return
-        pendingMarkdown = null
-        pendingHtml = null
-        pendingPageText = null
+        clearPendingExtraction()
         _capture.update {
             it.copy(page = PageUiState.Loading(0), error = null, extraction = null)
         }
@@ -631,7 +743,7 @@ class DefaultReadingService(
                 val current = state.preview ?: return@update state
                 state.copy(
                     preview = current.copy(
-                        segmentDrafts = RuleSegmenter.segment(speechTitle(current.title), current.body),
+                        segmentDrafts = RuleSegmenter.segment(spokenTitle(current), current.body),
                         segmentation = SegmentationSource.RULE,
                         l2Status = L2Status.NOT_CONFIGURED,
                         l2Error = NO_LLM_MESSAGE,
@@ -640,14 +752,16 @@ class DefaultReadingService(
             }
             return
         }
-        startL2(captureEpoch, preview.title, preview.body)
+        startL2(captureEpoch, preview.title, preview.body, spokenTitle(preview))
     }
 
     override fun updatePreviewTitle(title: String) {
         invalidateL2()
         _capture.update { state ->
             val preview = state.preview ?: return@update state
-            state.copy(preview = rebuildPreview(preview, title = title))
+            state.copy(
+                preview = rebuildPreview(preview.copy(titleFromFileName = false), title = title),
+            )
         }
     }
 
@@ -675,10 +789,14 @@ class DefaultReadingService(
             null
         }
         val title = preview.title.trim().ifBlank {
-            if (sourceKind == SourceKind.URL) ShareText.sourceLabel(sourceUrl.orEmpty()) else TEXT_SOURCE_LABEL
+            when (sourceKind) {
+                SourceKind.URL -> ShareText.sourceLabel(sourceUrl.orEmpty())
+                SourceKind.FILE -> FILE_SOURCE_LABEL
+                SourceKind.TEXT -> TEXT_SOURCE_LABEL
+            }
         }
         val body = preview.body.trim()
-        val drafts = preview.segmentDrafts.ifEmpty { RuleSegmenter.segment(speechTitle(title), body) }
+        val drafts = preview.segmentDrafts.ifEmpty { RuleSegmenter.segment(spokenTitle(preview), body) }
         if (drafts.isEmpty()) {
             _capture.update {
                 it.copy(error = UiError("正文为空，无法保存", ErrorKind.UNKNOWN))
@@ -698,8 +816,11 @@ class DefaultReadingService(
                     sourceUrl = sourceUrl,
                     byline = preview.byline,
                     publishedAt = preview.publishedAt,
-                    extractor = preview.extractor
-                        ?: if (sourceKind == SourceKind.URL) "l1" else TEXT_EXTRACTOR,
+                    extractor = preview.extractor ?: when (sourceKind) {
+                        SourceKind.URL -> "l1"
+                        SourceKind.FILE -> FILE_EXTRACTOR
+                        SourceKind.TEXT -> TEXT_EXTRACTOR
+                    },
                     snapshotPath = null,
                     currentSegmentIndex = 0,
                     currentPositionMs = 0,
@@ -739,9 +860,7 @@ class DefaultReadingService(
     override fun discardCapture() {
         captureEpoch++
         invalidateL2()
-        pendingMarkdown = null
-        pendingHtml = null
-        pendingPageText = null
+        clearPendingExtraction()
         _capture.value = CaptureState(sessionId = _capture.value.sessionId + 1)
     }
 
@@ -1879,11 +1998,15 @@ class DefaultReadingService(
         l2Epoch++
     }
 
-    private fun startL2(epoch: Int, title: String, body: String) {
+    private fun startL2(
+        epoch: Int,
+        title: String,
+        body: String,
+        spokenTitle: String = speechTitle(title),
+    ) {
         l2Epoch++
         val runEpoch = l2Epoch
-        val cleanTitle = speechTitle(title)
-        val ruleDrafts = RuleSegmenter.segment(cleanTitle, body)
+        val ruleDrafts = RuleSegmenter.segment(spokenTitle, body)
         _capture.update { state ->
             val preview = state.preview ?: return@update state
             state.copy(
@@ -1897,7 +2020,7 @@ class DefaultReadingService(
         }
         l2Job = scope.launch {
             val result = try {
-                scriptCleaner.clean(cleanTitle, body)
+                scriptCleaner.clean(spokenTitle, body)
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
@@ -1952,7 +2075,10 @@ class DefaultReadingService(
             title = title,
             body = body,
             charCount = body.length,
-            segmentDrafts = RuleSegmenter.segment(speechTitle(title), body),
+            segmentDrafts = RuleSegmenter.segment(
+                if (preview.titleFromFileName) "" else speechTitle(title),
+                body,
+            ),
             segmentation = SegmentationSource.RULE,
             l2Status = if (unconfigured) L2Status.NOT_CONFIGURED else L2Status.NOT_RUN,
             l2Error = if (unconfigured) NO_LLM_MESSAGE else null,
@@ -1961,6 +2087,9 @@ class DefaultReadingService(
 
     private fun speechTitle(title: String): String =
         title.trim().takeUnless { it == TEXT_SOURCE_LABEL } ?: ""
+
+    private fun spokenTitle(preview: PreviewState): String =
+        if (preview.titleFromFileName) "" else speechTitle(preview.title)
 
     private fun splitTextTitle(text: String): Pair<String, String> {
         val lines = text.lines()
@@ -2000,18 +2129,22 @@ class DefaultReadingService(
     private fun matchesFilter(item: LibraryItem, filter: LibraryFilter): Boolean = when (filter) {
         LibraryFilter.ALL -> true
         LibraryFilter.WEB -> item.sourceKind == SourceKind.URL
-        LibraryFilter.TEXT -> item.sourceKind == SourceKind.TEXT
+        LibraryFilter.TEXT -> item.sourceKind == SourceKind.TEXT || item.sourceKind == SourceKind.FILE
         LibraryFilter.CACHED -> item.hasCachedAudio
     }
 
-    private fun sourceLabelFor(kind: SourceKind, url: String?): String {
-        if (kind == SourceKind.TEXT) return TEXT_SOURCE_LABEL
-        return ShareText.sourceLabel(url.orEmpty())
+    private fun sourceLabelFor(kind: SourceKind, url: String?): String = when (kind) {
+        SourceKind.TEXT -> TEXT_SOURCE_LABEL
+        SourceKind.FILE -> FILE_SOURCE_LABEL
+        SourceKind.URL -> ShareText.sourceLabel(url.orEmpty())
     }
 
     private companion object {
         const val TEXT_SOURCE_LABEL = "粘贴文本"
         const val TEXT_EXTRACTOR = "文本输入"
+        const val FILE_SOURCE_LABEL = "文件"
+        const val FILE_EXTRACTOR = "文件导入"
+        const val FILE_READ_FAILURE = "读取文件失败，请稍后重试"
         const val CHARS_PER_SECOND = 4.5
         const val SLEEP_TIMER_TICK_MS = 1_000L
         const val MAX_CONCURRENT_PREFETCH = 2

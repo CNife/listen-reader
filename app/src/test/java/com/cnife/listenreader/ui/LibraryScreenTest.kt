@@ -154,6 +154,30 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun `text filter label covers pasted text and files`() {
+        val service = FakeReadingService(
+            initialLibrary = LibraryState(
+                isLoading = false,
+                items = listOf(
+                    item("file", "导入的文件", kind = SourceKind.FILE),
+                    item("text", "粘贴文章", kind = SourceKind.TEXT),
+                    item("web", "网页文章", kind = SourceKind.URL),
+                ),
+            ),
+        )
+        show(service)
+
+        composeRule.onNodeWithText("文本").assertIsDisplayed()
+        composeRule.onNodeWithTag("library-filter-TEXT").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(LibraryFilter.TEXT, service.library.value.filter)
+        composeRule.onNodeWithText("导入的文件").assertIsDisplayed()
+        composeRule.onNodeWithText("粘贴文章").assertIsDisplayed()
+        composeRule.onNodeWithText("网页文章").assertDoesNotExist()
+    }
+
+    @Test
     fun `deleting asks for confirmation and removes the item`() {
         val service = FakeReadingService(
             initialLibrary = LibraryState(
@@ -219,7 +243,8 @@ class LibraryScreenTest {
         show(service, onNew = { newClicks += 1 })
 
         composeRule.onNodeWithText("还没有内容").assertIsDisplayed()
-        composeRule.onNodeWithText("粘贴一篇长文，或输入网页链接。提取后会生成语音。").assertIsDisplayed()
+        composeRule.onNodeWithText("粘贴一篇长文、导入文本文件，或输入网页链接。提取后会生成语音。")
+            .assertIsDisplayed()
         composeRule.onNodeWithTag("library-new").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
@@ -267,7 +292,11 @@ class LibraryScreenTest {
         id = id,
         title = title,
         sourceKind = kind,
-        sourceLabel = if (kind == SourceKind.TEXT) "粘贴文本" else "example.com",
+        sourceLabel = when (kind) {
+            SourceKind.TEXT -> "粘贴文本"
+            SourceKind.FILE -> "文件"
+            SourceKind.URL -> "example.com"
+        },
         segmentCount = segmentCount,
         durationMs = 0,
         hasCachedAudio = cached,

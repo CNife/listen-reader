@@ -9,7 +9,7 @@
 _Avoid_: Item, Article, Record, Document
 
 **Source（采集源）**:
-用户导入的原始输入及其本地离线快照，形态包括网页（URL 与离线页面快照）或原始纯文本。
+用户导入的原始输入及其本地离线快照，形态包括网页（URL 与离线页面快照）、粘贴的原始纯文本，或从文件导入的文本文件（txt、Markdown 等）。
 _Avoid_: Input, RawData, Origin
 
 **Script（朗读文稿）**:

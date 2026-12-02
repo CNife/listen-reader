@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.cnife.listenreader.capture.webview.WebViewPageSession
 import com.cnife.listenreader.data.db.ListenReaderDatabase
+import com.cnife.listenreader.data.document.ContentDocumentReader
 import com.cnife.listenreader.data.library.RoomLibraryStore
 import com.cnife.listenreader.data.settings.DataStoreSettingsStore
 import com.cnife.listenreader.l2.LlmScriptCleaner
@@ -96,6 +97,7 @@ class AppContainer(context: Context) {
         scriptCleaner = scriptCleaner,
         speechSynthesizer = speechSynthesizer,
         libraryStore = libraryStore,
+        documentReader = ContentDocumentReader(appContext.contentResolver),
         playbackEngine = playbackEngine,
         settingsStore = settingsStore,
         timeProvider = SystemTimeProvider(),

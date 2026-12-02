@@ -203,7 +203,7 @@ internal object DebugCommands {
         val sourceUrl = intent.getStringExtra("source_url")
         val now = System.currentTimeMillis()
         val resourceId = UUID.randomUUID().toString()
-        val heading = if (sourceKind == SourceKind.TEXT) "" else title
+        val heading = if (sourceKind == SourceKind.URL) title else ""
         val drafts = RuleSegmenter.segment(heading, text)
         val resource = Resource(
             id = resourceId,

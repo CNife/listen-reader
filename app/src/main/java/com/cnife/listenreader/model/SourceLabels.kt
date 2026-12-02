@@ -5,9 +5,13 @@ import java.net.URI
 object SourceLabels {
 
     const val TEXT = "粘贴文本"
+    const val FILE = "文件"
 
-    fun of(kind: SourceKind, url: String?): String =
-        if (kind == SourceKind.TEXT) TEXT else fromUrl(url.orEmpty())
+    fun of(kind: SourceKind, url: String?): String = when (kind) {
+        SourceKind.TEXT -> TEXT
+        SourceKind.FILE -> FILE
+        SourceKind.URL -> fromUrl(url.orEmpty())
+    }
 
     fun fromUrl(url: String): String {
         val host = runCatching { URI(url.trim()).host }.getOrNull()

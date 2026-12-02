@@ -2,6 +2,7 @@ package com.cnife.listenreader.testing
 
 import com.cnife.listenreader.service.DefaultReadingService
 import com.cnife.listenreader.service.ports.AuditionPlayer
+import com.cnife.listenreader.service.ports.DocumentReader
 import com.cnife.listenreader.service.ports.LibraryStore
 import com.cnife.listenreader.service.ports.NoopAuditionPlayer
 import com.cnife.listenreader.service.ports.PageSession
@@ -20,6 +21,7 @@ fun testReadingService(
     scriptCleaner: ScriptCleaner = FakeScriptCleaner(),
     speechSynthesizer: SpeechSynthesizer = FakeSpeechSynthesizer(),
     libraryStore: LibraryStore = FakeLibraryStore(),
+    documentReader: DocumentReader = FakeDocumentReader(),
     playbackEngine: PlaybackEngine = FakePlaybackEngine(),
     settingsStore: SettingsStore = FakeSettingsStore(),
     timeProvider: TimeProvider = FixedTimeProvider(),
@@ -32,6 +34,7 @@ fun testReadingService(
     scriptCleaner = scriptCleaner,
     speechSynthesizer = speechSynthesizer,
     libraryStore = libraryStore,
+    documentReader = documentReader,
     playbackEngine = playbackEngine,
     settingsStore = settingsStore,
     timeProvider = timeProvider,

@@ -23,6 +23,7 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `library-update-notice.png` | 资料库顶部的发现新版本内联提示 |
 | `library-font-scale-2x.png` | 资料库在 2.0× 字体缩放下的页眉、筛选与列表 |
 | `capture-url-idle.png` | 网页采集页空 URL 态（左对齐说明，URL 栏不被遮挡） |
+| `capture-text.png` | 文本采集页（粘贴区与「从文件导入」入口） |
 | `capture-url-dark.png` | 深色主题网页采集页空 URL 态 |
 | `preview-l2-success.png` | 采集预览页，L2 清洗成功状态条 + 分段草稿 |
 | `preview-dark.png` | 深色主题采集预览页 |

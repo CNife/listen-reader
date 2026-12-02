@@ -50,6 +50,7 @@ import com.cnife.listenreader.tts.SpeechException
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +83,7 @@ class DefaultReadingService(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val auditionPlayer: AuditionPlayer = com.cnife.listenreader.service.ports.NoopAuditionPlayer,
     private val previewDir: File? = null,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ReadingService {
 
     private val _library = MutableStateFlow(LibraryState())
@@ -363,7 +365,7 @@ class DefaultReadingService(
                 return@launch
             }
             if (epoch != captureEpoch) return@launch
-            val prepared = withContext(Dispatchers.Default) {
+            val prepared = withContext(computeDispatcher) {
                 prepareFileContent(content)
             }
             if (epoch != captureEpoch) return@launch
@@ -2024,19 +2026,26 @@ class DefaultReadingService(
     ) {
         l2Epoch++
         val runEpoch = l2Epoch
-        val ruleDrafts = RuleSegmenter.segment(spokenTitle, body)
         _capture.update { state ->
             val preview = state.preview ?: return@update state
-            state.copy(
-                preview = preview.copy(
-                    segmentDrafts = ruleDrafts,
-                    segmentation = SegmentationSource.RULE,
-                    l2Status = L2Status.RUNNING,
-                    l2Error = null,
-                ),
-            )
+            state.copy(preview = preview.copy(l2Status = L2Status.RUNNING, l2Error = null))
         }
         l2Job = scope.launch {
+            val ruleDrafts = withContext(computeDispatcher) {
+                RuleSegmenter.segment(spokenTitle, body)
+            }
+            if (epoch != captureEpoch || runEpoch != l2Epoch) return@launch
+            _capture.update { state ->
+                val preview = state.preview ?: return@update state
+                state.copy(
+                    preview = preview.copy(
+                        segmentDrafts = ruleDrafts,
+                        segmentation = SegmentationSource.RULE,
+                        l2Status = L2Status.RUNNING,
+                        l2Error = null,
+                    ),
+                )
+            }
             val result = try {
                 scriptCleaner.clean(spokenTitle, body)
             } catch (c: CancellationException) {

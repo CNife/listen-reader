@@ -13,7 +13,9 @@ import com.cnife.listenreader.service.ports.SpeechSynthesizer
 import com.cnife.listenreader.service.ports.TimeProvider
 import com.cnife.listenreader.service.ports.UpdateChecker
 import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 fun testReadingService(
     scope: CoroutineScope,
@@ -29,6 +31,7 @@ fun testReadingService(
     appVersion: String = "0.1.0",
     auditionPlayer: AuditionPlayer = NoopAuditionPlayer,
     previewDir: File? = null,
+    computeDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
 ): DefaultReadingService = DefaultReadingService(
     pageSession = pageSession,
     scriptCleaner = scriptCleaner,
@@ -43,4 +46,5 @@ fun testReadingService(
     scope = scope,
     auditionPlayer = auditionPlayer,
     previewDir = previewDir,
+    computeDispatcher = computeDispatcher,
 )

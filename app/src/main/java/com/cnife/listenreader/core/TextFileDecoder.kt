@@ -33,7 +33,7 @@ object TextFileDecoder {
         return name?.let { runCatching { Charset.forName(it) }.getOrNull() }
     }
 
-    private fun streamDecode(open: () -> InputStream, charset: Charset): String? = try {
+    private fun streamDecode(open: () -> InputStream, charset: Charset): String? =
         open().use { input ->
             val reader = InputStreamReader(input, charset)
             val out = StringBuilder()
@@ -46,9 +46,6 @@ object TextFileDecoder {
             val text = out.toString()
             if (text.contains('\uFFFD')) null else text
         }
-    } catch (e: CharacterCodingException) {
-        null
-    }
 
     private fun isReadable(text: String): Boolean {
         if (text.indexOf('\u0000') >= 0) return false

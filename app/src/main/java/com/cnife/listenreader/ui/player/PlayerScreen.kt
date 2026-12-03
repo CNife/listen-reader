@@ -144,7 +144,7 @@ fun PlayerScreen(
                 if (interaction is DragInteraction.Start && follow) service.setFollow(false)
             }
         }
-        LaunchedEffect(state.resourceId, state.currentIndex, state.follow, state.segments.size) {
+        LaunchedEffect(state.resourceId, state.currentIndex, state.follow, state.segments.size, headerCount) {
             if (state.segments.isEmpty()) return@LaunchedEffect
             val fresh = scrolledResourceId != state.resourceId
             if (!state.follow) {

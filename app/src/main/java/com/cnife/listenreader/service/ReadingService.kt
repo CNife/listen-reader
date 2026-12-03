@@ -59,6 +59,7 @@ interface ReadingService {
     fun setVoice(voiceId: String)
     fun setModel(modelId: String)
     fun retrySegment(index: Int)
+    fun setFollow(enabled: Boolean)
     fun toggleFollow()
     fun closePlayer()
 

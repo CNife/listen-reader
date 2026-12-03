@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cnife.listenreader.core.ErrorKind
 import com.cnife.listenreader.core.UiError
@@ -28,6 +30,7 @@ import com.cnife.listenreader.testing.FakeReadingService
 import com.cnife.listenreader.ui.player.PlayerScreen
 import com.cnife.listenreader.ui.theme.ListenReaderTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -74,6 +77,20 @@ class PlayerScreenTest {
         }
     }
 
+    private fun longPlayerState(currentIndex: Int, follow: Boolean = true) = PlayerState(
+        resourceId = "r1",
+        title = "长文章",
+        sourceKind = SourceKind.TEXT,
+        sourceLabel = "粘贴文本",
+        segments = (0 until 60).map {
+            PlayerSegment(it, "第${it + 1}句朗读文字。", SegmentKind.PARAGRAPH, 1_000L, ClipStatus.READY)
+        },
+        currentIndex = currentIndex,
+        totalDurationMs = 60_000L,
+        activeTrack = AudioTrackInfo("t1", TtsModels.MINI, Voices.WENROU),
+        follow = follow,
+    )
+
     private fun scrollToSegment(index: Int) {
         composeRule.onNodeWithTag("player-lyrics")
             .performScrollToNode(hasTestTag("player-segment-$index"))
@@ -85,6 +102,9 @@ class PlayerScreenTest {
         val service = FakeReadingService(initialPlayer = playerState())
         setPlayerScreen(service)
 
+        composeRule.onNodeWithTag("player-lyrics")
+            .performScrollToNode(hasTestTag("player-title"))
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("player-title").assertTextContains("测试文章")
         composeRule.onNodeWithText("粘贴文本").assertIsDisplayed()
         scrollToSegment(0)
@@ -182,5 +202,99 @@ class PlayerScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(1), service.retriedSegments)
+    }
+
+    @Test
+    fun `follow mode scrolls to the current segment`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player-segment-20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `follow mode keeps the current segment anchored as the reading advances`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+        val anchorY = composeRule.onNodeWithTag("player-segment-20")
+            .fetchSemanticsNode().positionInRoot.y
+
+        repeat(5) { service.nextSegment() }
+        composeRule.waitForIdle()
+
+        assertEquals(25, service.player.value.currentIndex)
+        val advancedY = composeRule.onNodeWithTag("player-segment-25")
+            .fetchSemanticsNode().positionInRoot.y
+        assertEquals(anchorY, advancedY, 10f)
+    }
+
+    @Test
+    fun `follow anchor realigns when a header hint appears mid playback`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+        val anchorY = composeRule.onNodeWithTag("player-segment-20")
+            .fetchSemanticsNode().positionInRoot.y
+
+        service.updatePlayer {
+            it.copy(error = UiError("合成失败，请稍后重试", ErrorKind.SERVER))
+        }
+        composeRule.waitForIdle()
+
+        composeRule.waitForIdle()
+        val realignedY = composeRule.onNodeWithTag("player-segment-20")
+            .fetchSemanticsNode().positionInRoot.y
+        assertEquals(anchorY, realignedY, 10f)
+    }
+
+    @Test
+    fun `free browsing does not auto scroll`() {
+        val service = FakeReadingService(
+            initialPlayer = longPlayerState(currentIndex = 20, follow = false),
+        )
+        setPlayerScreen(service)
+
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player-segment-20").assertDoesNotExist()
+    }
+
+    @Test
+    fun `switching back to follow scrolls to the current segment`() {
+        val service = FakeReadingService(
+            initialPlayer = longPlayerState(currentIndex = 20, follow = false),
+        )
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player-segment-20").assertDoesNotExist()
+
+        service.setFollow(true)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player-segment-20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `dragging in follow mode switches to free browsing and later advancement stays put`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player-segment-20").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("player-lyrics").performTouchInput {
+            swipeUp(durationMillis = 1500)
+        }
+        composeRule.waitForIdle()
+
+        assertFalse(service.player.value.follow)
+
+        repeat(15) { service.nextSegment() }
+        composeRule.waitForIdle()
+
+        assertEquals(35, service.player.value.currentIndex)
+        composeRule.onNodeWithTag("player-segment-35").assertDoesNotExist()
     }
 }

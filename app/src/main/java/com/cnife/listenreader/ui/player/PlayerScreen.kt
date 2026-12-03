@@ -152,8 +152,7 @@ fun PlayerScreen(
                 return@LaunchedEffect
             }
             val segmentOffset = state.segments.indexOfFirst { it.index == state.currentIndex }
-                .takeIf { it >= 0 }
-                ?: state.currentIndex.coerceIn(0, state.segments.lastIndex)
+            if (segmentOffset < 0) return@LaunchedEffect
             val targetIndex = if (state.currentIndex == 0) 0 else segmentOffset + headerCount
             val offset = if (state.currentIndex == 0) {
                 0

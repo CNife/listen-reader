@@ -215,6 +215,42 @@ class PlayerScreenTest {
     }
 
     @Test
+    fun `follow mode keeps the current segment anchored as the reading advances`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+        val anchorY = composeRule.onNodeWithTag("player-segment-20")
+            .fetchSemanticsNode().positionInRoot.y
+
+        repeat(5) { service.nextSegment() }
+        composeRule.waitForIdle()
+
+        assertEquals(25, service.player.value.currentIndex)
+        val advancedY = composeRule.onNodeWithTag("player-segment-25")
+            .fetchSemanticsNode().positionInRoot.y
+        assertEquals(anchorY, advancedY, 10f)
+    }
+
+    @Test
+    fun `follow anchor realigns when a header hint appears mid playback`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+        val anchorY = composeRule.onNodeWithTag("player-segment-20")
+            .fetchSemanticsNode().positionInRoot.y
+
+        service.updatePlayer {
+            it.copy(error = UiError("合成失败，请稍后重试", ErrorKind.SERVER))
+        }
+        composeRule.waitForIdle()
+
+        composeRule.waitForIdle()
+        val realignedY = composeRule.onNodeWithTag("player-segment-20")
+            .fetchSemanticsNode().positionInRoot.y
+        assertEquals(anchorY, realignedY, 10f)
+    }
+
+    @Test
     fun `free browsing does not auto scroll`() {
         val service = FakeReadingService(
             initialPlayer = longPlayerState(currentIndex = 20, follow = false),

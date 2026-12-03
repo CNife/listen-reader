@@ -2,6 +2,7 @@ package com.cnife.listenreader.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +63,7 @@ import com.cnife.listenreader.ui.theme.MetaOnCanvas
 import com.cnife.listenreader.ui.theme.Muted
 import com.cnife.listenreader.ui.theme.ReadingTextStyle
 import com.cnife.listenreader.ui.theme.StickerSky
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun PlayerScreen(
@@ -70,6 +75,12 @@ fun PlayerScreen(
     val state by service.player.collectAsStateWithLifecycle()
     val notificationPermission = rememberNotificationPermission()
     var showVoiceSheet by remember { mutableStateOf(false) }
+    val showPermissionHint = notificationPermission.required && !notificationPermission.granted
+    val showNoAudioHint = !state.isPreparing && !state.segments.any { it.status == ClipStatus.READY }
+    val headerCount = 1 +
+        (if (showPermissionHint) 1 else 0) +
+        (if (state.error != null) 1 else 0) +
+        (if (showNoAudioHint) 1 else 0)
 
     LaunchedEffect(resourceId) {
         if (resourceId.isNotBlank() && state.resourceId != resourceId) {
@@ -125,12 +136,51 @@ fun PlayerScreen(
             return@Scaffold
         }
 
+        val listState = rememberLazyListState()
+        var scrolledResourceId by remember { mutableStateOf<String?>(null) }
+        val follow by rememberUpdatedState(state.follow)
+        LaunchedEffect(listState) {
+            listState.interactionSource.interactions.collect { interaction ->
+                if (interaction is DragInteraction.Start && follow) service.setFollow(false)
+            }
+        }
+        LaunchedEffect(state.resourceId, state.currentIndex, state.follow, state.segments.size) {
+            if (state.segments.isEmpty()) return@LaunchedEffect
+            val fresh = scrolledResourceId != state.resourceId
+            if (!state.follow) {
+                scrolledResourceId = state.resourceId
+                return@LaunchedEffect
+            }
+            val segmentOffset = state.segments.indexOfFirst { it.index == state.currentIndex }
+                .takeIf { it >= 0 }
+                ?: state.currentIndex.coerceIn(0, state.segments.lastIndex)
+            val targetIndex = if (state.currentIndex == 0) 0 else segmentOffset + headerCount
+            val offset = if (state.currentIndex == 0) {
+                0
+            } else {
+                val viewportHeight = listState.layoutInfo.viewportSize.height
+                val height = if (viewportHeight > 0) {
+                    viewportHeight
+                } else {
+                    snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+                }
+                -(height / 3)
+            }
+            if (fresh) {
+                listState.scrollToItem(targetIndex, offset)
+            } else {
+                listState.animateScrollToItem(targetIndex, offset)
+            }
+            scrolledResourceId = state.resourceId
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .background(Canvas)
                 .testTag("player-lyrics"),
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         ) {
             item {
@@ -140,7 +190,7 @@ fun PlayerScreen(
                 )
                 CardDivider()
             }
-            if (notificationPermission.required && !notificationPermission.granted) {
+            if (showPermissionHint) {
                 item {
                     NotificationPermissionHint(
                         state = notificationPermission,
@@ -160,7 +210,7 @@ fun PlayerScreen(
                     )
                 }
             }
-            if (!state.isPreparing && !state.segments.any { it.status == ClipStatus.READY }) {
+            if (showNoAudioHint) {
                 item {
                     StatusLine(
                         title = "还没有音频",

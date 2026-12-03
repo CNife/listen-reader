@@ -405,8 +405,12 @@ class FakeReadingService(
         retriedSegments += index
     }
 
+    override fun setFollow(enabled: Boolean) {
+        _player.update { if (it.follow == enabled) it else it.copy(follow = enabled) }
+    }
+
     override fun toggleFollow() {
-        _player.update { it.copy(follow = !it.follow) }
+        setFollow(!_player.value.follow)
     }
 
     override fun closePlayer() {

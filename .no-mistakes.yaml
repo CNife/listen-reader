@@ -12,6 +12,9 @@ ignore_patterns:
   - "app/src/main/assets/extract/readability.js"
   - "app/schemas/**"
   - "prototype/**"
+  - "package-lock.json"
+  - "docs/design/*.svg"
+  - "docs/design/*.png"
 
 # 文档归属：同一事实只在一个文件维护。
 document:
@@ -31,3 +34,6 @@ test:
     3) 免改源码的实机/模拟器 E2E（触及 WebView 提取、Media3 后台播放、真实 TTS 合成链路时）：无需修改 build.gradle.kts 或源码，按 docs/agents/verification.md 用 -PappIdSuffix=.nmtest 构建隔离包、启动 python3 scripts/mock-server.py、adb reverse 映射端口、再通过 DebugControlReceiver 广播注入 mock 端点与状态快照，配合 hs 驱动 UI。需要真实平台集成的契约仍可用 ./gradlew :app:connectedDebugAndroidTest。
     纯文档、配置、纯函数或状态逻辑改动：第 1 层即可，不做设备长跑。
     结束后清理：adb uninstall com.cnife.listenreader.nmtest、adb reverse --remove-all、停止 mock-server.py、./gradlew --stop、adb shell am force-stop com.cnife.listenreader。
+
+review:
+  max_fix_rounds: 2

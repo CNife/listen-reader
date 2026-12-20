@@ -78,13 +78,13 @@ hs tap "添加内容"                  # 按文字或 content-desc 子串匹配�
 hs find '*[text="添加内容"]'       # 精确匹配单节点；tap 不接受不可点节点
 hs wait "继续收听" --timeout 5000
 hs fill 'class=EditText' '要朗读的文本'   # 原子 ACTION_SET_TEXT，支持中文
-hs tap 541 1705                    # 数字标签必须用坐标
+hs tap 541 1770                    # 数字标签必须用当次 hs ui 坐标
 hs see "$EVIDENCE_DIR/screen.png"  # 截图
 ```
 
 选择器约束：界面里有大量 Compose `Modifier.testTag`（`library-new`、`capture-url-input`、`player-voice` 等），但应用没有开启 `testTagsAsResourceId`，所以 `hs ui` 里 `resource-id` 是空的，**不能**按 `#library-new` 或资源 id 选。可用的只有可见文字、`contentDescription`（显示为 `View "设置"` 这类）、控件类与坐标。`TextView[...]` 这类类名谓词在 `find` 里不稳定，精确匹配统一用 `*[text="…"]`。
 
-界面快照有延迟：导航或状态写入后的 1–3 秒内，`hs tap` 可能仍按上一屏的树匹配到旧坐标（例如资料库的「粘贴文本 · 100%」卡片命中导航栏的「粘贴文本」标签）。每次导航后先 `hs ui` 并确认一个本屏独有的锚点（`网页链接`、`正在朗读`、`预览`），再执行下一步；对紧跟导航的 tap 用 `--retries 5 --retry-delay 500`，并在读取界面断言前重新 `hs ui`。能用 `dump_state` 断言的，不要靠界面文字。
+界面快照有延迟：导航、布局位移（收起搜索栏、展开 DocumentsUI 抽屉、新增测试结果行）或状态写入后的 1–3 秒内，`hs tap` 可能仍按上一帧的树匹配到旧坐标（例如资料库的「粘贴文本 · 25%」卡片命中导航栏的「粘贴文本」标签，或收起搜索栏后旧的「网页」坐标误点下方资源行）；部分 Compose 静态文案节点（如设置页预取说明）在无障碍树中也可能滞后于屏幕渲染。每次导航或布局变化后先 `hs ui` 刷新并确认本屏独有锚点（`网页链接`、`正在朗读`、`预览`），再执行下一步；对紧跟导航的 tap 用 `--retries 5 --retry-delay 500`，并在读取界面断言前重新 `hs ui`。能用 `dump_state` 断言的，不要靠界面文字。
 
 功能地图（每条用户动作、确切命令、可观察终态都在对应文件）：
 

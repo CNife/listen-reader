@@ -17,10 +17,7 @@
 
 ## Driving it with hs
 
-```bash
-eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"
-V=.agents/skills/verify-listen-reader
-```
+先按 `README.md` 完成会话初始化（导出 `SERIAL`、`ADB`、`MOCK_PORT` 与 `V`）。
 
 进入采集、验证空网址提示，并确认锚点（不要用 `hs tap "网页"` 在资料库里找入口，那里也有同名筛选标签）：
 

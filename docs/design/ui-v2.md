@@ -353,30 +353,7 @@ kill-ai-slop 的第 35 条警告「奶油底 + 展示衬线 + 深色强调 + 大
 
 ### 7.4 验证
 
-紧循环（每次改动）：
-
-```bash
-ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} ./gradlew :app:testDebugUnitTest --console=plain
-```
-
-视觉快照：
-
-```bash
-./gradlew :app:testDebugUnitTest --tests "com.cnife.listenreader.ui.UiSnapshotTest"
-```
-
-然后 `read` 打开 `app/build/outputs/roborazzi/` 下的 PNG，逐屏对照 `docs/design/ui-v2-mockup.png`。如果改了测试 tag 或文案：
-
-```bash
-./gradlew :app:compileDebugAndroidTestKotlin
-```
-
-设备冒烟（UI 触及 WebView / edge-to-edge / 播放 dock）：
-
-- 按 `docs/agents/verification.md` 用 `hs` 驱动真机 / 模拟器，`-PappIdSuffix=.nmtest` 隔离安装。
-- 检查浅色 / 深色、字体缩放 1.3× 与 2.0×、刘海 / 导航栏 inset、WebView 全宽、软键盘顶起输入区。
-- 资料库 → 添加 → 预览 → 保存 → 播放 → 设置走一遍；用 mock server 或已有 Key 验证音频 dock 的真实状态。
-- 错误态：无 Key、无网络、提取失败、通知未授权。
+验证阶梯（紧循环、视觉快照、编译与设备冒烟）按 `docs/agents/verification.md` 执行。本节历史稿的设备冒烟额外覆盖：浅色 / 深色、字体缩放 1.3× 与 2.0×、刘海 / 导航栏 inset、WebView 全宽、软键盘顶起输入区；错误态：无 Key、无网络、提取失败、通知未授权。
 
 通过标准：
 

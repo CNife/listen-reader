@@ -17,11 +17,11 @@
 
 ## Driving it with hs
 
+先按 `README.md` 完成会话初始化（导出 `SERIAL`、`ADB`、`MOCK_PORT` 与 `V`）。
+
 用文本采集生成一个确定的预览：
 
 ```bash
-eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"
-V=.agents/skills/verify-listen-reader
 hs tap "添加内容" --retries 5 --retry-delay 500
 sleep 2
 hs tap "粘贴文本"

@@ -19,12 +19,7 @@
 
 ## Driving it with hs
 
-先进入会话：
-
-```bash
-eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"
-V=.agents/skills/verify-listen-reader
-```
+先按 `README.md` 完成会话初始化（导出 `SERIAL`、`ADB`、`MOCK_PORT` 与 `V`）。
 
 确认当前在资料库，记下锚点：
 
@@ -131,4 +126,3 @@ $V/scripts/state.sh | jq '.settings.update.ignored'         # true
 - `删除` 同时是行内图标和弹窗确认按钮的文字。第一次点开弹窗，第二次点确认；有多个资源时先确认行坐标，避免删错。
 - 更新提示来自 mock 的 `0.3.0` 与 debug 包的 `0.1.0` 比较；改 `--release-version` 或 `versionName` 后文案会变，`发现新版本 v…` 不要写死。
 - 资料库是导航栈底，返回会退出应用；从子页面回来时不要连按返回。
-- 应用没有开 `testTagsAsResourceId`，`library-new`、`library-settings` 这些 testTag 在 `hs ui` 里不可见，只能用文字/描述/坐标。

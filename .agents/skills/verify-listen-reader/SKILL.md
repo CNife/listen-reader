@@ -13,23 +13,11 @@ description: 在真实 Android 模拟器上端到端验证 Listen Reader 应用�
 .agents/skills/verify-listen-reader/scripts/up.sh
 ```
 
-`up.sh` 按顺序做这些事，失败会在本次 run 目录的 `up.log` 留下现场并回滚本次启动的进程：
+`up.sh` 取会话锁、构建安装隔离包、启动或复用 `nmtest` 模拟器、起 mock、冷启动、注入端点与种子并写好证据；就绪以 `dump_state.library.isLoading=false`、`itemCount=1` 和 `hs ui` 的资料库锚点为准。失败会在本次 run 目录的 `up.log` 留档并回滚本次启动的进程，成功时把路径写进 `app/build/verification/.current-run`。
 
-1. 取会话锁 `/tmp/listen-reader-emu.lock`；已被占用时直接退出 75，并打印持有者的 run-id/worktree/pid（「另一个实例在跑」）。
-2. 复用一个已在运行的 `emulator-*`（要求其 AVD 是 `nmtest`，`down.sh` 不会关它），否则用 `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect` 启动 `nmtest` 并等 `sys.boot_completed=1`。
-3. 构建 `:app:assembleDebug -PappIdSuffix=.nmtest`，校验 `output-metadata.json` 的 `applicationId` 是 `com.cnife.listenreader.nmtest`，安装。
-4. `pm clear` 得到空数据目录；预授权 `POST_NOTIFICATIONS`；开启飞行模式阻断首次启动对生产更新端点的访问；建立 `adb reverse tcp:18080 tcp:18080`。
-5. `setsid` 起 `scripts/mock-server.py --port 18080 --tts-delay-ms 300`，等 `GET /healthz` 成功。
-6. 冷启动应用，等 `dump_state.library.isLoading=false`（数据库初始化完成），执行 `clear_state` 再归零。
-7. 用 `DebugControlReceiver configure` 把 StepFun/千问/LLM/更新端点指向 mock，重启让构造期读取的端点生效；写入一条 `seed_resource`（4 段），等资料库出现该资源。
-8. 就绪判断以状态和界面节点为准：`dump_state.library.isLoading=false`、`itemCount=1`，且 `hs ui` 能看到 `听我读`、`继续收听`、`添加内容`；另外等 mock 的自动更新检查写入 `releaseVersion=0.3.0`（拿不到只记 WARN）。
-9. 把 `up.log`、`build.log`、`install.log`、`state-*.json`、`healthz-*.json`、`dump-state-ready.json`、`library-ready.png`、`doctor.txt` 写进本次 run 目录，并把路径写进 `app/build/verification/.current-run`。
+会话锁 `/tmp/listen-reader-emu.lock` 覆盖整个驱动过程，由 `up.sh` 取得、`down.sh` 释放；被占用时 `up.sh` 退出 75 并打印持有者。`up.sh` 成功返回后锁仍被本会话占着，其他 worktree 会退出 75。不要绕过它裸跑 `adb`/`emulator`，也不要自己删锁文件；先 `down.sh`。
 
-「同一时刻只有一个实例」靠会话锁覆盖整个驱动过程，不只是 Gradle 任务：`up.sh` 取锁后由一个 `setsid sleep` 持有锁 fd，`down.sh` 才释放。因此 `up.sh` 成功返回后锁仍然被本会话占着，其他 worktree 的 `up.sh` 会退出 75。不要绕过它裸跑 `adb`/`emulator`，也不要自己删锁文件；先 `down.sh`。
-
-不要再用过去并行 worktree 里那种只包一层 Gradle 的自造 `emu.sh`；它只锁任务、裸 `adb` 仍会互抢。本技能不提供、也不需要那个脚本。
-
-`flock` 只串行化遵守它的进程；如果锁被占时仍看到裸 `adb` 在跑，以 `doctor.sh` 报出的 holder 与端口归属为准，停下来处理，不要并行继续。
+不要用绕过锁的自造 `emu.sh`。如果锁被占时仍看到裸 `adb` 在跑，以 `doctor.sh` 报出的 holder 与端口归属为准，停下来处理。
 
 ## Doctor
 
@@ -37,16 +25,7 @@ description: 在真实 Android 模拟器上端到端验证 Listen Reader 应用�
 .agents/skills/verify-listen-reader/scripts/doctor.sh
 ```
 
-只读体检，不取锁、不启动/停止任何东西，可以在 `up.sh` 之前、运行中和另一个实例正在跑时执行。它逐项打印 `ok`/`warn`/`FAIL`：
-
-- 工具、模拟器二进制、`nmtest.ini`、当前设备与 boot 状态、AVD 名
-- 会话锁是否被本会话持有，或「另一个实例在跑：run/worktree/pid」
-- 包是否安装、`versionName`
-- 端口 18080 的监听 pid 与命令、`/healthz`、`adb reverse --list`
-- 应用是否响应 `dump_state`、端点是否是 mock、`library.isLoading`
-- 当前 run 目录与文件数
-
-最后一行是 `VERDICT: ready`（退出 0）或 `VERDICT: not-ready`（退出 1）。`up.sh` 结束时会自动跑一次并写 `doctor.txt`；非 ready 不代表脚本失败，只说明还有检查项没满足。
+只读体检，不取锁、不启动/停止任何东西，可以在 `up.sh` 之前、运行中和另一个实例正在跑时执行；逐项打印 `ok`/`warn`/`FAIL`，最后一行是 `VERDICT: ready`（退出 0）或 `VERDICT: not-ready`（退出 1）。`up.sh` 结束时会自动跑一次并写 `doctor.txt`；非 ready 不代表脚本失败，只说明还有检查项没满足。
 
 ## Drive
 
@@ -82,19 +61,9 @@ hs tap 541 1770                    # 数字标签必须用当次 hs ui 坐标
 hs see "$EVIDENCE_DIR/screen.png"  # 截图
 ```
 
-选择器约束：界面里有大量 Compose `Modifier.testTag`（`library-new`、`capture-url-input`、`player-voice` 等），但应用没有开启 `testTagsAsResourceId`，所以 `hs ui` 里 `resource-id` 是空的，**不能**按 `#library-new` 或资源 id 选。可用的只有可见文字、`contentDescription`（显示为 `View "设置"` 这类）、控件类与坐标。`TextView[...]` 这类类名谓词在 `find` 里不稳定，精确匹配统一用 `*[text="…"]`。
+选择器约束、导航等待与共享驱动约定见 `features/README.md`；能用 `dump_state` 断言的，不要靠界面文字。
 
-界面快照有延迟：导航、布局位移（收起搜索栏、展开 DocumentsUI 抽屉、新增测试结果行）或状态写入后的 1–3 秒内，`hs tap` 可能仍按上一帧的树匹配到旧坐标（例如资料库的「粘贴文本 · 25%」卡片命中导航栏的「粘贴文本」标签，或收起搜索栏后旧的「网页」坐标误点下方资源行）；部分 Compose 静态文案节点（如设置页预取说明）在无障碍树中也可能滞后于屏幕渲染。每次导航或布局变化后先 `hs ui` 刷新并确认本屏独有锚点（`网页链接`、`正在朗读`、`预览`），再执行下一步；对紧跟导航的 tap 用 `--retries 5 --retry-delay 500`，并在读取界面断言前重新 `hs ui`。能用 `dump_state` 断言的，不要靠界面文字。
-
-功能地图（每条用户动作、确切命令、可观察终态都在对应文件）：
-
-| 功能 | 路由 | 文件 |
-| --- | --- | --- |
-| 资料库：继续收听、搜索、筛选、删除、更新提示 | `library` | `features/library.md` |
-| 采集：网页 / 粘贴文本 / 文件导入 | `capture` | `features/capture.md` |
-| 采集预览：L2 清洗、编辑、保存 | `preview` | `features/preview.md` |
-| 播放：语段、播放/暂停、上下句、倍速、音色、跟随、睡眠定时 | `player/{resourceId}` | `features/player.md` |
-| 设置：朗读服务、凭据、播放偏好、LLM、主题、维护 | `settings` | `features/settings.md` |
+功能地图与各功能的操作步骤见 `features/README.md`（资料库、采集、预览、播放、设置）。
 
 一次典型闭环：`up.sh` → `doctor.sh` → 打开一个功能文件，按「Driving it with hs」执行其中一组动作 → `scripts/snap.sh player-playing` 取证 → `down.sh`。每完成一组动作就 `snap.sh`，不要等最后一次性补证据。
 
@@ -104,19 +73,9 @@ mock server 代替 StepFun/千问 TTS、OpenAI 兼容 LLM 与 GitHub Release；�
 
 ## Evidence
 
-默认落在 `app/build/verification/` 下的本次 run 目录，目录名形如 `20261203T201500-a289748`。`app/build/` 被 `.gitignore` 的 `build/` 覆盖，位于 worktree 内，符合 no-mistakes 的写入边界；不要写 `/tmp`（重启即丢），也不要提交。
+默认落在 `app/build/verification/` 下的本次 run 目录，目录名形如 `20261203T201500-a289748`。`app/build/` 被 `.gitignore` 的 `build/` 覆盖，位于 worktree 内；不要写 `/tmp`（重启即丢），也不要提交。
 
-`up.sh` 固定留下：
-
-| 文件 | 内容 |
-| --- | --- |
-| `up.log` | 全流程命令与判定 |
-| `build.log` / `install.log` | Gradle 与安装输出 |
-| `state-clear.json` / `state-configure.json` / `state-seed.json` | 广播返回的单行 JSON |
-| `dump-state-ready.json` / `healthz-*.json` | 就绪时的应用状态与 mock 计数 |
-| `library-ready.png` | 冷启动后的资料库截图 |
-| `doctor.txt` | 就绪时的体检结果 |
-| `session.env` | 本次 run 的 id、pid、映射、锁 holder；`down.sh` 据此只拆自己的东西 |
+`up.sh` 在本次 run 目录固定留下启动日志、构建与安装输出、各步骤 `state-*.json`、就绪状态与 `healthz-*.json`、`library-ready.png`、`doctor.txt` 与 `session.env`；后者记录本次 run 的 id、pid、映射与锁 holder，供 `down.sh` 只拆自己的东西。
 
 驱动过程中用 `scripts/snap.sh` 留一组证据：
 
@@ -136,7 +95,7 @@ mock server 代替 StepFun/千问 TTS、OpenAI 兼容 LLM 与 GitHub Release；�
 .agents/skills/verify-listen-reader/scripts/down.sh
 ```
 
-只拆本次 `up.sh` 启动/改动的东西，顺序是：停应用、删 `/sdcard/Download/lr-verify-sample.txt`、恢复飞行模式、`adb reverse --remove tcp:18080`（只移除自己加的那条映射，不用 `--remove-all`）、卸载 `com.cnife.listenreader.nmtest`、按记录的 pid 与命令行停掉本次的 mock、`adb emu kill` 掉本次启动的模拟器、杀掉锁 holder 并删除 owner 文件与 `.current-run`。
+只拆本次 `up.sh` 启动/改动的东西（应用、样本文件、飞行模式、自己加的 reverse 映射、隔离包、本次 mock 与模拟器、锁 holder 与 `.current-run`）。
 
 它**不**删除本次 run 目录，也不会停复用的模拟器、别人的 mock、Gradle daemon 或 `hs` daemon。没有会话记录时只提示并退出 0，不会按模式 `pkill`。
 

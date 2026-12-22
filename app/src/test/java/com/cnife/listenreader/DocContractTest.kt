@@ -139,7 +139,7 @@ class DocContractTest {
     }
 
     private fun agentsWithAllPointers(): String = """
-        GLOSSARY.md docs/adr/ DESIGN.md docs/research/ docs/design/
+        GLOSSARY.md docs/adr/ docs/research/ docs/design/
         docs/agents/domain.md docs/agents/issue-tracker.md docs/agents/verification.md
         .agents/skills/verify-listen-reader/SKILL.md
         .no-mistakes.yaml .github/workflows/ci.yml .github/workflows/release.yml .githooks/pre-commit
@@ -155,7 +155,6 @@ class DocContractTest {
         }
         val exact = listOf(
             "GLOSSARY.md",
-            "DESIGN.md",
             "docs/agents/domain.md",
             "docs/agents/issue-tracker.md",
             "docs/agents/verification.md",
@@ -260,7 +259,6 @@ class DocContractTest {
         val roots = listOf(
             "AGENTS.md",
             "GLOSSARY.md",
-            "DESIGN.md",
             "docs/agents",
             "docs/adr",
             "docs/research",

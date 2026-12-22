@@ -9,5 +9,5 @@
 - **验证与设备调试**：自验证阶梯（JVM 基线、视觉快照、免改源码 E2E）、`hs` 驱动与清理步骤见 `docs/agents/verification.md`；真实模拟器端到端验证走 `.agents/skills/verify-listen-reader/SKILL.md`。
 - **领域建模与架构取舍**：术语见 `GLOSSARY.md`，决策见 `docs/adr/`，消费约定见 `docs/agents/domain.md`。
 - **需求与缺陷单**：GitHub Issues @ `CNife/listen-reader`，查询、认领、阻塞关联与 Wayfinder 地图见 `docs/agents/issue-tracker.md`。
-- **设计与调研**：`DESIGN.md`（Notion 参考）、`docs/design/`（历史设计稿）、`docs/research/`（TTS 选型与网页提取调研）。
+- **设计与调研**：`docs/design/`（历史设计稿）、`docs/research/`（TTS 选型与网页提取调研）。
 - **发布与自动化契约**：功能分支提交后运行 `no-mistakes axi run --intent "<本次要达成的目标>"`，PR 经潭渊批准后合并；规则见 `.no-mistakes.yaml`，CI 与发版见 `.github/workflows/`，提交门禁见 `.githooks/pre-commit`。

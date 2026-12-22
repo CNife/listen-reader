@@ -153,7 +153,6 @@ val installJsTestDeps = tasks.register<Exec>("installJsTestDeps") {
 tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("AGENTS.md"))
     inputs.file(rootProject.file("GLOSSARY.md"))
-    inputs.file(rootProject.file("DESIGN.md"))
     inputs.dir(rootProject.file("docs/agents"))
     inputs.dir(rootProject.file("docs/adr"))
     inputs.dir(rootProject.file("docs/research"))

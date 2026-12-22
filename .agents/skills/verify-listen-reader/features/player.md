@@ -17,10 +17,7 @@
 
 ## Driving it with hs
 
-```bash
-eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"
-V=.agents/skills/verify-listen-reader
-```
+先按 `README.md` 完成会话初始化（导出 `SERIAL`、`ADB`、`MOCK_PORT` 与 `V`）。
 
 打开种子资源并确认已进入播放页：
 

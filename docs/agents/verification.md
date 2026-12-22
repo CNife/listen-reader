@@ -140,24 +140,12 @@ $ADB --es cmd clear_state
 所有命令都输出一行 JSON（`TAG=ListenReaderDebug`），失败也只会是
 `{"ok":false,"cmd":"…","error":"…"}`，不会让应用崩溃。
 
-`dump_state` 字段：`stepFunEndpoint`、`qwenEndpoint`、`updateEndpoint`、`library`（`isLoading`/`itemCount`/`continueId`/`error`）、
-`player`（`resourceId`/`title`/`currentIndex`/`isPlaying`/`isPreparing`/`segmentCount`/
-`readyClipCount`/`generatingClipCount`/`failedClipCount`/`error`）、`capture`（`mode`/`url`/
-`isExtracting`/`l2Status`/`previewSegmentCount`/`savedResourceId`/`error`）、
-`settings`（主题、TTS 模型、音色、预取档位、BYOK 配置态，以及 `update`：`currentVersion`/
-`autoCheck`/`releaseVersion`/`releaseUrl`/`ignored`/`check`）、`segments`。
+`dump_state` 的字段以 `DebugCommands` 的构建逻辑为准（`app/src/debug/java/com/cnife/listenreader/debug/DebugControlReceiver.kt`）。
 
 ### 2.4 驱动 UI
 
-优先用 `hs`（handsets），比裸 `adb` 省事：
-
-```bash
-hs use                  # 选择设备
-hs ui                   # 列可点节点
-hs see /tmp/screen.png  # 截图存盘；本机没有 handsets-viewer 时裸 `hs see` 会失败
-hs tap "添加内容"     # 按文字点击
-hs logs --follow
-```
+界面驱动统一用 `hs`（handsets），命令、选择器约束与逐功能步骤见
+`.agents/skills/verify-listen-reader/SKILL.md` 与 `features/README.md`。本机没有 handsets-viewer 时裸 `hs see` 会失败。
 
 ### 2.5 清理
 
@@ -179,7 +167,7 @@ git status --porcelain   # 应无遗留的构建脚本或源码改动
 - 广播：`dump_state` 的单行 JSON
 - 设备：`hs see` 截图，或 `hs ui` 中目标节点的文本与 `bounds`
 
-测试步骤的完整说明另见 `.no-mistakes.yaml` 的 `test.instructions`。
+`.no-mistakes.yaml` 的 `test.instructions` 是同一阶梯的自动化执行契约。
 
 ## 附录：手工驱动网页提取宿主
 
@@ -194,14 +182,9 @@ git status --porcelain   # 应无遗留的构建脚本或源码改动
 
 ```bash
 node scripts/js-extract-harness.mjs --fixture wechat-article.html --url https://mp.weixin.qq.com/s/demo
-{"op":"meta"}                                  # readability.js 是否加载、解析出多少正文
-{"op":"extract"}                               # 完整 L1 结果：extractor / title / markdown / needsExpand
-{"op":"validate-templates"}                    # 校验模板选择器（titleSelector/contentSelector/removeSelectors/revealSelectors/waitForSelector），返回 invalid 清单
-{"op":"collect","phrases":["展开全文","继续阅读"]}  # L3 候选，安全性由 Kotlin 的 L3Rules 判定
-{"op":"click","index":0}                       # 点第 0 个候选，返回 "true"/"false"/"scroll_failed"（失败前是否已用 scrollTo 兜底看 scrollCalls）
-{"op":"fail-scroll-into-view"}                 # 注入 scrollIntoView 抛错，验证 scrollTo 兜底
-{"op":"fail-scroll-all"}                       # 注入滚动全失败，验证返回 "scroll_failed" 不假装点击成功
+{"op":"extract"}
 ```
 
+支持的操作：`meta`、`extract`、`validate-templates`、`collect`、`click`、`fail-scroll-into-view`、`fail-scroll-all`；参数与返回字段以脚本的 `handle` 为准。
 页面几何与 `innerText` 由脚本内的最小垫片提供（jsdom 没有布局）；改垫片前先确认是宿主差异而不是提取脚本的问题。
 fixture 在 `app/src/androidTest/assets/fixtures/`，`connectedDebugAndroidTest` 也共用它们。

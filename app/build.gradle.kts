@@ -151,5 +151,16 @@ val installJsTestDeps = tasks.register<Exec>("installJsTestDeps") {
 }
 
 tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("AGENTS.md"))
+    inputs.file(rootProject.file("GLOSSARY.md"))
+    inputs.dir(rootProject.file("docs/agents"))
+    inputs.dir(rootProject.file("docs/adr"))
+    inputs.dir(rootProject.file("docs/research"))
+    inputs.dir(rootProject.file("docs/design"))
+    inputs.dir(rootProject.file(".agents/skills/verify-listen-reader"))
+    inputs.file(rootProject.file(".no-mistakes.yaml"))
+    inputs.dir(rootProject.file(".github/workflows"))
+    inputs.file(rootProject.file(".githooks/pre-commit"))
+    inputs.dir(rootProject.file("app/src/debug"))
     dependsOn(installJsTestDeps)
 }

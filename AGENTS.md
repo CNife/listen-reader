@@ -44,3 +44,9 @@ Single-context domain docs: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents
 1. 在功能分支上提交改动。
 2. 运行 `no-mistakes axi run --intent "<本次要达成的目标>"`：依次执行 intent → review → test → document → lint → push → PR → CI。
 3. PR 由潭渊审阅批准后合并。
+
+## 文档入口
+
+- **设计语言与调研**：`DESIGN.md`（Notion 参考）、`docs/design/`（历史设计稿）、`docs/research/`（TTS 选型与网页提取调研）。
+- **端到端验证技能**：`.agents/skills/verify-listen-reader/SKILL.md`。
+- **自动化契约**：`.no-mistakes.yaml`、`.github/workflows/`（CI 与发版）、`.githooks/pre-commit`。

@@ -158,7 +158,7 @@ tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.file("docs/research"))
     inputs.dir(rootProject.file("docs/design"))
     inputs.dir(rootProject.file(".agents/skills/verify-listen-reader"))
-    inputs.file(rootProject.file(".no-mistakes.yaml"))
+    inputs.files(rootProject.fileTree(".ael") { exclude(".gen/**") })
     inputs.dir(rootProject.file(".github/workflows"))
     inputs.file(rootProject.file(".githooks/pre-commit"))
     inputs.dir(rootProject.file("app/src/debug"))

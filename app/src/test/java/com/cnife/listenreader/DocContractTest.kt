@@ -139,10 +139,11 @@ class DocContractTest {
     }
 
     private fun agentsWithAllPointers(): String = """
+        justfile README.md just check-fast just check-full
         GLOSSARY.md docs/adr/ docs/research/ docs/design/
-        docs/agents/domain.md docs/agents/issue-tracker.md docs/agents/verification.md
+        docs/agents/release.md docs/agents/issue-tracker.md docs/agents/verification.md
         .agents/skills/verify-listen-reader/SKILL.md
-        .no-mistakes.yaml .github/workflows/ci.yml .github/workflows/release.yml .githooks/pre-commit
+        .ael/system.k .github/workflows/ci.yml .github/workflows/release.yml .githooks/pre-commit
     """.trimIndent()
 
     private fun validateAgentsMd(text: String, root: File): List<String> {
@@ -153,12 +154,17 @@ class DocContractTest {
         if (Regex("(?m)^\\s*(?:ANDROID_HOME=\\S+\\s+)?\\./gradlew\\b").containsMatchIn(text)) {
             violations += "AGENTS.md 不应包含 gradle 命令行"
         }
+        for (token in listOf("just check-fast", "just check-full")) {
+            if (!text.contains(token)) violations += "AGENTS.md 缺少工作区门禁入口：$token"
+        }
         val exact = listOf(
+            "justfile",
+            "README.md",
             "GLOSSARY.md",
-            "docs/agents/domain.md",
+            ".ael/system.k",
+            "docs/agents/release.md",
             "docs/agents/issue-tracker.md",
             "docs/agents/verification.md",
-            ".no-mistakes.yaml",
             ".githooks/pre-commit",
         )
         for (path in exact) {

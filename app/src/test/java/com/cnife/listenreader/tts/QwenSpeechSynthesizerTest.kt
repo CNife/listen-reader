@@ -241,12 +241,6 @@ class QwenSpeechSynthesizerTest {
         val router = RoutingSpeechSynthesizer(
             stepFun = stepSynth,
             qwen = qwenSynth,
-            selfHosted = SelfHostedSpeechSynthesizer(
-                settingsStore = settings,
-                cacheDir = cacheDir,
-                durationReader = { 3_300L },
-                log = { logs += it },
-            ),
         )
 
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(mp3)))

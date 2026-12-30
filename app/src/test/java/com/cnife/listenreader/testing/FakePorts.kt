@@ -13,7 +13,6 @@ import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
 import com.cnife.listenreader.model.SegmentDraft
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.service.StorageUsage
 import com.cnife.listenreader.service.ports.AppSettings
@@ -233,7 +232,6 @@ class FakeSettingsStore(
     private val state = MutableStateFlow(initial)
     private var stepFunKey: String? = null
     private var qwenKey: String? = null
-    private var selfKey: String? = null
     private var llmKey: String? = null
     override val settings: Flow<AppSettings> = state
 
@@ -260,9 +258,11 @@ class FakeSettingsStore(
     }
 
     var stepFunGate: CompletableDeferred<Unit>? = null
+    var failStepFunKey: Boolean = false
 
     override suspend fun setStepFunKey(key: String) {
         stepFunGate?.await()
+        if (failStepFunKey) throw IllegalStateException("stepfun key write failed")
         stepFunKey = key.ifBlank { null }
         state.update { it.copy(stepFunKeyConfigured = stepFunKey != null) }
     }
@@ -276,22 +276,6 @@ class FakeSettingsStore(
 
     override suspend fun qwenKey(): String? = qwenKey
 
-    var failSelfConfig: Boolean = false
-
-    override suspend fun setSelfConfig(endpoint: String, key: String?) {
-        if (failSelfConfig) throw IllegalStateException("self config write failed")
-        selfKey = key?.takeIf { it.isNotBlank() }?.trim()
-        state.update {
-            it.copy(
-                selfEndpoint = endpoint.ifBlank { SelfDefaults.BASE_URL },
-                selfKeyConfigured = selfKey != null,
-            )
-        }
-    }
-
-    override suspend fun selfEndpoint(): String = state.value.selfEndpoint
-
-    override suspend fun selfKey(): String? = selfKey
     override suspend fun setLlmConfig(endpoint: String, model: String, key: String?) {
         llmKey = key
         state.update {

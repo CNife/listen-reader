@@ -64,7 +64,6 @@ class DataStoreSettingsStoreTest {
         assertFalse(settings.stepFunKeyConfigured)
         assertFalse(settings.qwenKeyConfigured)
         assertFalse(settings.llmKeyConfigured)
-        assertEquals("https://tts-server.cnife.cn", settings.selfEndpoint)
     }
 
     @Test
@@ -117,20 +116,36 @@ class DataStoreSettingsStoreTest {
     }
 
     @Test
-    fun `self key is stored encrypted and clearing it keeps the endpoint`() = runBlocking {
-        val file = tempFolder.newFile("settings-self.preferences_pb")
+    fun `legacy self service settings normalize to stepfun defaults`() = runBlocking {
+        val file = tempFolder.newFile("legacy_self.preferences_pb")
         createStore(file)
+        dataStore.edit { prefs ->
+            prefs[stringPreferencesKey("ttsModel")] = "self-qwen3-tts"
+            prefs[stringPreferencesKey("selfEndpoint")] = "https://tts-server.cnife.cn"
+            prefs[stringPreferencesKey("selfKeyEncrypted")] = "enc:legacy-self-key"
+        }
 
-        store.setSelfConfig("https://tts.example.test", "self-secret")
-        assertEquals("enc:self-secret", dataStore.data.first()[stringPreferencesKey("selfKeyEncrypted")])
-        assertEquals("self-secret", store.selfKey())
-        assertTrue(store.settings.first().selfKeyConfigured)
-
-        store.setSelfConfig("https://tts.example.test", null)
-        assertNull(dataStore.data.first()[stringPreferencesKey("selfKeyEncrypted")])
-        assertNull(store.selfKey())
-        assertFalse(store.settings.first().selfKeyConfigured)
-        assertEquals("https://tts.example.test", store.settings.first().selfEndpoint)
+        val legacySelfVoices = listOf(
+            "serena",
+            "vivian",
+            "uncle_fu",
+            "dylan",
+            "eric",
+            "ryan",
+            "aiden",
+            "ono_anna",
+            "sohee",
+        )
+        legacySelfVoices.forEach { legacyVoice ->
+            dataStore.edit { prefs ->
+                prefs[stringPreferencesKey("voice")] = legacyVoice
+            }
+            val migrated = store.settings.first()
+            assertEquals(TtsModels.MINI, migrated.ttsModel)
+            assertEquals(Voices.WENROU, migrated.voice)
+            assertFalse(migrated.stepFunKeyConfigured)
+            assertFalse(migrated.llmKeyConfigured)
+        }
     }
 
     @Test

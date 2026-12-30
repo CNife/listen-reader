@@ -1,7 +1,6 @@
 package com.cnife.listenreader.service.ports
 
 import com.cnife.listenreader.model.LlmDefaults
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.model.Voices
@@ -18,9 +17,6 @@ interface SettingsStore {
     suspend fun stepFunKey(): String?
     suspend fun setQwenKey(key: String)
     suspend fun qwenKey(): String?
-    suspend fun setSelfConfig(endpoint: String, key: String?)
-    suspend fun selfEndpoint(): String
-    suspend fun selfKey(): String?
     suspend fun setLlmConfig(endpoint: String, model: String, key: String?)
     suspend fun llmEndpoint(): String
     suspend fun llmModel(): String
@@ -41,8 +37,6 @@ data class AppSettings(
     val llmModel: String = LlmDefaults.MODEL,
     val stepFunKeyConfigured: Boolean = false,
     val qwenKeyConfigured: Boolean = false,
-    val selfEndpoint: String = SelfDefaults.BASE_URL,
-    val selfKeyConfigured: Boolean = false,
     val llmKeyConfigured: Boolean = false,
     val autoCheckUpdate: Boolean = true,
     val lastUpdateCheckAt: Long = 0L,

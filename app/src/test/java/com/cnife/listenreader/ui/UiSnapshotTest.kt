@@ -25,10 +25,8 @@ import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.model.SegmentationSource
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
-import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.service.CaptureMode
 import com.cnife.listenreader.service.CaptureState
 import com.cnife.listenreader.service.LibraryState
@@ -439,44 +437,6 @@ class UiSnapshotTest {
             ),
         )
         captureSnapshot("library-font-scale-2x")
-    }
-
-    @Test
-    fun snapshot_settingsSelfCard() {
-        render(
-            FakeReadingService(
-                initialSettings = SettingsState(
-                    ttsModel = TtsModels.SELF,
-                    voice = Voices.SERENA,
-                    stepFunKeyConfigured = true,
-                    selfEndpoint = "http://100.88.88.56:8090",
-                ),
-            ),
-        )
-        composeRule.onNodeWithContentDescription("设置").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("tts-save").performScrollTo()
-        composeRule.waitForIdle()
-        captureSnapshot("settings-self-card")
-    }
-
-    @Test
-    fun snapshot_settingsSelfKeyConfigured() {
-        render(
-            FakeReadingService(
-                initialSettings = SettingsState(
-                    ttsModel = TtsModels.SELF,
-                    voice = Voices.SERENA,
-                    selfEndpoint = SelfDefaults.BASE_URL,
-                    selfKeyConfigured = true,
-                ),
-            ),
-        )
-        composeRule.onNodeWithContentDescription("设置").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("tts-save").performScrollTo()
-        composeRule.waitForIdle()
-        captureSnapshot("settings-self-key")
     }
 
     @Test

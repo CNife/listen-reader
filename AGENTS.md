@@ -18,7 +18,7 @@
 ## 上下文指针
 
 - **验证与设备调试**：自验证阶梯（JVM 基线、视觉快照、免改源码 E2E）、`hs` 驱动与清理步骤见 `docs/agents/verification.md`；真实模拟器端到端验证走 `.agents/skills/verify-listen-reader/SKILL.md`。
-- **领域建模与架构取舍**：探索代码、讨论概念或命名（代码、测试、issue）前先读 `GLOSSARY.md`，沿用词表术语并避开禁用同义词；组件边界、不变量与核心架构决策以 `.ael/system.k` 为准（`ael map`、`ael contract <file>`，改动后跑 `just ael-check` 并按需 `ael pin`）；`docs/adr/` 保留编码约定与视觉设计语言决策，输出与其冲突时显式指出；新术语或用词冲突按 `domain-modeling` 当场确认并更新。
+- **领域建模与架构取舍**：探索代码、讨论概念或命名（代码、测试、issue）前先读 `GLOSSARY.md`，沿用词表术语并避开禁用同义词；组件边界、架构不变量、编码约定与视觉设计语言决策统一以 `.ael/system.k` 为准（`ael map`、`ael contract <file>`，改动后跑 `just ael-check` 并按需 `ael pin`）；输出与其冲突时显式指出；新术语或用词冲突按 `domain-modeling` 当场确认并更新。
 - **需求与缺陷单**：GitHub Issues @ `CNife/listen-reader`，查询、认领、阻塞关联与 Wayfinder 地图见 `docs/agents/issue-tracker.md`。
 - **设计与调研**：`docs/design/`（历史设计稿）、`docs/research/`（TTS 选型与网页提取调研）。
 - **发版与客户端更新检查**：发版流程、签名 secrets、版本规则与检查更新契约见 `docs/agents/release.md`。

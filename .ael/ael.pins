@@ -62,7 +62,7 @@
     "constraint.comment_free_first_party_source": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/CommentPolicyTest.kt": {
-          "content_hash": "2da99ddbdc71e643206c98b82dccca7ad5ed8b59aae80646037855353b621bfc"
+          "content_hash": "e87b2e6836374826c704947632c21f8a3d778477129ced5d45f49cfe0142ce29"
         }
       }
     },
@@ -157,6 +157,13 @@
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/ArchitectureContractTest.kt": {
           "content_hash": "584e1a5ea4472eeedc91eb3fd7f194a2a61cae9f5cae44690a173cff7fc2cd22"
+        }
+      }
+    },
+    "decision.notion_design_language": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/ui/UiSnapshotTest.kt": {
+          "content_hash": "afb65d99b7f6411c32c344a5f625c90043e030c38ea379c74bdce7b90dba0050"
         }
       }
     }

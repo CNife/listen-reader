@@ -154,7 +154,6 @@ tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("AGENTS.md"))
     inputs.file(rootProject.file("GLOSSARY.md"))
     inputs.dir(rootProject.file("docs/agents"))
-    inputs.dir(rootProject.file("docs/adr"))
     inputs.dir(rootProject.file("docs/research"))
     inputs.dir(rootProject.file("docs/design"))
     inputs.dir(rootProject.file(".agents/skills/verify-listen-reader"))

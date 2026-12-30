@@ -28,7 +28,7 @@ class CommentPolicyTest {
             .sorted()
 
         assertTrue(
-            "第一方源码不写注释，把「为什么」写进 docs/adr/；超标：$violations",
+            "第一方源码不写注释，把「为什么」写进 .ael/system.k；超标：$violations",
             violations.isEmpty(),
         )
     }

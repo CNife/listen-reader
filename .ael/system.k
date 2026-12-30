@@ -5,7 +5,7 @@ import ael.ref
 ael.Requirement("local_capture_library") {
     title = "Capture into local library"
     statement = "Users capture web pages, pasted text, and imported files into durable local Resources with offline snapshots and scripts."
-    description = "Every captured Resource stores its source snapshot, ordered Segments, an initial AudioTrack, and an active-track marker in local storage; deletion cascades across rows, snapshots, and audio files."
+    description = "Every captured Resource stores its source snapshot, ordered Segments, an initial AudioTrack, and an active-track marker in local storage; deletion cascades across Script rows, source snapshots, and cached audio files."
 }
 
 ael.Requirement("llm_script_cleaning") {
@@ -23,13 +23,13 @@ ael.Requirement("byok_tts_playback") {
 ael.Requirement("update_notification") {
     title = "Check and surface updates"
     statement = "The app checks official GitHub Releases under cooldown rules and surfaces strictly newer versions with browser download fallback."
-    description = "Manual checks bypass the 24-hour cooldown and restore ignored versions; automatic check failures stay silent without refreshing the cooldown timestamp; known releases persist for offline display."
+    description = "Only /releases/latest is requested so Draft and Pre-release entries are excluded; downloads prefer the listen-reader-<version>.apk asset and fall back to the Release page. Manual checks bypass the 24-hour cooldown and restore ignored versions; automatic check failures stay silent without refreshing the cooldown timestamp so the next launch retries; known releases persist for offline display."
 }
 
 ael.Requirement("dev_verification") {
     title = "Verify through reproducible gates"
     statement = "Developers verify extraction, UI, service behavior, and device flows through deterministic local gates and harnesses without editing production source."
-    description = "The ladder runs JVM tests, Roborazzi snapshots, jsdom extraction harness, and an isolated-package emulator E2E with mock backend and debug broadcast control."
+    description = "The ladder runs JVM tests, Roborazzi snapshots for manual visual review, the jsdom extraction harness, and an isolated-package emulator E2E through -PappIdSuffix with the mock backend and debug-only broadcast control; release builds exclude the debug control receiver."
 }
 
 ael.Constraint("android_platform_boundary") {
@@ -49,8 +49,8 @@ ael.Constraint("local_data_and_secret_boundary") {
 ael.Constraint("comment_free_first_party_source") {
     category = "policy"
     title = "Comment-free first-party source"
-    statement = "First-party code carries no comments; naming, types, and tests express behavior while rationale lives in the architecture spec and ADRs."
-    description = "CommentPolicyTest enforces a monotonically decreasing per-file budget; only functional metadata, generated assets, fixtures, and third-party scripts are exempt."
+    statement = "First-party code carries no comments; naming, types, and tests express behavior while rationale lives in this specification."
+    description = "Applies to KDoc, line, block, XML, and CI configuration comments. Only Python shebang and PEP 723 metadata, app/src/main/assets/extract/readability.js, app/schemas/, and test fixtures are exempt; .githooks/ stays inside the budget scan. CommentPolicyTest enforces app/comment-baseline.txt with a default zero budget per file and runs in every testDebugUnitTest and CI run; new comments fail, budgets only decrease, and UPDATE_COMMENT_BASELINE=1 ./gradlew :app:testDebugUnitTest --tests \"com.cnife.listenreader.CommentPolicyTest\" rewrites the baseline only when comments were removed. Silent fallback behavior must be fixed under a tracked issue rather than justified with a comment."
     scope = [ref.component("android_shell"), ref.component("reading_service"), ref.component("capture_extraction"), ref.component("script_cleaning"), ref.component("tts_synthesis"), ref.component("audio_playback"), ref.component("local_storage"), ref.component("update_check"), ref.component("domain_model"), ref.component("dev_tooling")]
 }
 
@@ -58,7 +58,7 @@ ael.Constraint("release_version_mapping") {
     category = "compatibility"
     title = "Release version mapping"
     statement = "Release tags use vX.Y.Z and map to versionCode as major times one million plus minor thousand plus patch."
-    description = "Minor and patch stay under 1000 and segments reject leading zeros; the release workflow validates the tag, signs the APK, checks alignment, and publishes the matching GitHub Release."
+    description = "The same mapping is implemented identically in .github/workflows/release.yml. Minor and patch stay under 1000 and segments reject leading zeros; 0.0.0 is invalid so releases start at v0.0.1. The release workflow parses tags without head to avoid aapt2 SIGPIPE under pipefail, validates the tag, signs the APK, checks alignment, and publishes the matching GitHub Release. PR builds only compile unsigned assembleRelease, while partially set release signing variables fail the build immediately so unsigned artifacts cannot flow into release."
     scope = [ref.component("update_check"), ref.component("android_shell")]
 }
 
@@ -80,7 +80,8 @@ ael.Invariant("suspend_io_without_run_blocking") {
 ael.Invariant("derived_state_sync") {
     category = "consistency"
     title = "Derived state stays synchronised"
-    statement = "Every preview or resource switch updates derived fields such as current preview, active track, and continue-listening consistently."
+    statement = "Every preview or resource switch and settings change recomputes derived fields consistently."
+    description = "Current preview, active track, continue-listening, update remote version, and ignored flags stay derived: every settings change recomputes update fields, a manual check of the same ignored version restores the library notice, and every preview or resource switch updates dependent state."
     scope = [ref.component("reading_service")]
 }
 
@@ -88,7 +89,7 @@ ael.Invariant("stale_async_results_discarded") {
     category = "consistency"
     title = "Stale async results discarded"
     statement = "Capture epochs, L2 epochs, preview revisions, and track epochs cause late async results to be discarded or isolated."
-    description = "Editing preview text invalidates in-flight L2 work; switching tracks increments trackEpoch so late synthesis only writes the old track; discarded captures increment captureEpoch."
+    description = "Editing preview text invalidates in-flight L2 work and each L2 run carries an independent epoch so stale cleaning never writes the current preview; switching tracks increments trackEpoch so late synthesis only writes the old track file and rows; discarded captures increment captureEpoch, and capture session ids plus preview revisions reject late results and deduplicate UI navigation."
     scope = [ref.component("reading_service"), ref.component("capture_extraction")]
 }
 
@@ -96,6 +97,7 @@ ael.Invariant("cached_audio_plays_offline") {
     category = "liveness"
     title = "Cached audio plays offline"
     statement = "Segments with ready cached audio play without querying keys or issuing synthesis requests, including after process restart."
+    description = "Cached clip files play directly and bypass key checks and synthesis requests even when credentials are absent or offline."
     scope = [ref.component("reading_service"), ref.component("local_storage"), ref.component("tts_synthesis")]
 }
 
@@ -103,7 +105,7 @@ ael.Invariant("segment_synthesis_isolation") {
     category = "consistency"
     title = "Per-segment synthesis isolation"
     statement = "Each Segment has one synthesis lock, prefetch uses a bounded parallel window, and a Segment failure marks only that Segment."
-    description = "Prefetch windows recompute from the current Segment index, skip already-running indices, and use a dedicated concurrency limit independent of foreground synthesis."
+    description = "Each Segment has one synthesis lock so the same sentence is never requested twice while different sentences run in parallel; prefetch recalculates from the current Segment index, skips already-running indices, and uses a dedicated concurrency limit independent of foreground synthesis, with old tasks allowed to finish without blocking a moved window; a prefetch failure marks only that Segment ERROR without interrupting playback or writing a global error."
     scope = [ref.component("reading_service"), ref.component("tts_synthesis")]
 }
 
@@ -118,7 +120,7 @@ ael.Invariant("extraction_click_policy_in_kotlin") {
     category = "security"
     title = "Extraction click policy in Kotlin"
     statement = "Page scripts only collect candidates and clicks while Kotlin L3Rules decides which elements are safe to click."
-    description = "Only templates declaring revealSelectors may clear hidden content, and hidden-content clearing operates on an extraction copy without mutating the user's page."
+    description = "L3Rules is a pure JVM-testable function outside page context; only templates declaring revealSelectors may clear hidden content, generic and plain-text paths keep the page unchanged, and hidden-content clearing operates on an extraction copy without mutating the user's page. L3 scrollIntoView failure falls back to scrollTo and still fails by returning scroll_failed rather than pretending a click succeeded."
     scope = [ref.component("capture_extraction")]
 }
 
@@ -126,8 +128,48 @@ ael.Invariant("secrets_encrypted_and_unlogged") {
     category = "security"
     title = "Secrets encrypted and unlogged"
     statement = "API keys are encrypted with Android Keystore before persistence, never echoed back, and never written to logs."
-    description = "Undecryptable keys are treated as unconfigured; logs record only HTTP methods, status codes, and retry counts; a blank key field preserves the previous value."
+    description = "API keys are AES/GCM encrypted with Android Keystore, stored in DataStore, and exposed only as write-only configured flags; undecryptable keys are treated as unconfigured without crashing, logs record only HTTP methods, status codes, and retry counts, and a blank key field preserves the previous value."
     scope = [ref.component("local_storage"), ref.component("reading_service"), ref.component("tts_synthesis"), ref.component("script_cleaning")]
+}
+
+ael.Invariant("extraction_content_rules") {
+    category = "consistency"
+    title = "Extraction content transforms"
+    statement = "Extraction normalizes inline-only sections, removes only short copyright tails, and keeps in-page links inside WebView."
+    description = "WeChat bodies often stack section elements that Readability does not score, so inline-only sections become paragraphs; copyright removal only deletes blocks up to 160 characters that contain no long-body structures; extracted same-site http(s) links stay in WebView while tel and mailto schemes are rejected instead of handed to the system to avoid jumps and crashes; invalid template selectors are recorded in extraction diagnostics and built-in templates are validated by JsExtractorContractTest through jsdom."
+    scope = [ref.component("capture_extraction")]
+}
+
+ael.Invariant("capture_entry_routing") {
+    category = "consistency"
+    title = "Capture entry routing"
+    statement = "Shared text with a usable http(s) URL starts web capture; otherwise it starts text capture, and blocked pages hand control back."
+    description = "On first capture entry, the first usable http(s) URL in text selects URL mode and other text selects text mode; login, captcha, or anti-bot signals surface NeedsUserAction and the service never auto logs in, submits forms, or pays."
+    scope = [ref.component("reading_service"), ref.component("capture_extraction")]
+}
+
+ael.Invariant("storage_layout_and_authority") {
+    category = "consistency"
+    title = "Local storage layout and authority"
+    statement = "Audio and source snapshots use deterministic filesDir paths, Room is the active-track authority, and deletion cascades cleanup."
+    description = "Clips live at filesDir/audio/<resourceId>/<trackId>/<segmentIndex>.mp3 and snapshots at filesDir/sources/<resourceId>.md; the active AudioTrack is read from Room while the in-process cache only serves synchronous storage stats; deleting a Resource cascades its Script rows, cached audio, and source snapshot."
+    scope = [ref.component("local_storage"), ref.component("reading_service")]
+}
+
+ael.Invariant("playback_intent_ownership") {
+    category = "consistency"
+    title = "Playback intent ownership"
+    statement = "Service-driven prepare and play pauses never clear the should-play intent; only user intent changes do."
+    description = "Engine pauses while the service prepares or starts a track are not treated as notification-bar pauses; only explicit user playback actions clear the intended playing state."
+    scope = [ref.component("reading_service"), ref.component("audio_playback")]
+}
+
+ael.Invariant("verification_tooling_contract") {
+    category = "consistency"
+    title = "Verification tooling contract"
+    statement = "Verification gates stay comment-aware, install JS dependencies incrementally, and isolate debug controls from release artifacts."
+    description = "The pre-commit service-layer runBlocking check strips block and line comments before matching so comment examples never false-positive; the Gradle installJsTestDeps task runs npm ci automatically for fresh worktrees and stays UP-TO-DATE when package files are unchanged; -PappIdSuffix builds a coexisting isolated package without source edits; DebugControlReceiver injects mock endpoints, seeded Resources, and state snapshots through broadcasts only in debug builds while release excludes it, and update-check, StepFun, and Qwen endpoints allow runtime overrides only in debug with production defaults. Service flow tests assemble through TestReadingService so adding ports changes one place and test fakes reuse the production toLibraryItem mapping; ArchitectureContractTest fixes service no runBlocking, no dead port members, Room schema sync, and valid template regexes as deterministic JVM tests, with dead-member detection excluding implementation self-member calls and private helpers; the jsdom harness executes scripts with runScripts dangerously, fills innerText and geometry shims, drops only unsupported navigation Not implemented errors while surfacing other console errors, and leaves click decisions in Kotlin."
+    scope = [ref.component("dev_tooling"), ref.component("reading_service")]
 }
 
 ael.Interface("reading_service_api") {
@@ -205,7 +247,7 @@ ael.Component("reading_service") {
         ael.Forbid(ref.component("android_shell")) { reason = "The service owns orchestration and never depends on Compose screens or navigation." }
     ]
     satisfies = [ref.requirement("local_capture_library"), ref.requirement("llm_script_cleaning"), ref.requirement("byok_tts_playback"), ref.requirement("update_notification")]
-    preserves = [ref.invariant("single_state_orchestration"), ref.invariant("suspend_io_without_run_blocking"), ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("cached_audio_plays_offline"), ref.invariant("segment_synthesis_isolation"), ref.invariant("secrets_encrypted_and_unlogged")]
+    preserves = [ref.invariant("single_state_orchestration"), ref.invariant("suspend_io_without_run_blocking"), ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("cached_audio_plays_offline"), ref.invariant("segment_synthesis_isolation"), ref.invariant("secrets_encrypted_and_unlogged"), ref.invariant("capture_entry_routing"), ref.invariant("playback_intent_ownership"), ref.invariant("storage_layout_and_authority")]
 }
 
 ael.Component("capture_extraction") {
@@ -216,7 +258,7 @@ ael.Component("capture_extraction") {
     uses = [
         ael.Use(ref.component("android_runtime")) { purpose = "Hosts WebView, COOP or DOM callbacks, and JavaScript evaluation." }
     ]
-    preserves = [ref.invariant("extraction_click_policy_in_kotlin"), ref.invariant("stale_async_results_discarded")]
+    preserves = [ref.invariant("extraction_click_policy_in_kotlin"), ref.invariant("stale_async_results_discarded"), ref.invariant("extraction_content_rules"), ref.invariant("capture_entry_routing")]
     satisfies = [ref.requirement("local_capture_library")]
 }
 
@@ -256,6 +298,7 @@ ael.Component("audio_playback") {
     uses = [
         ael.Use(ref.component("android_runtime")) { purpose = "Uses ExoPlayer and MediaSessionService platform integration." }
     ]
+    preserves = [ref.invariant("playback_intent_ownership")]
     satisfies = [ref.requirement("byok_tts_playback")]
 }
 
@@ -272,7 +315,7 @@ ael.Component("local_storage") {
         ael.Forbid(ref.component("tts_providers")) { reason = "Storage performs no TTS network calls." }
         ael.Forbid(ref.component("github_releases")) { reason = "Storage performs no GitHub network calls." }
     ]
-    preserves = [ref.invariant("room_schema_matches_entities"), ref.invariant("cached_audio_plays_offline"), ref.invariant("secrets_encrypted_and_unlogged")]
+    preserves = [ref.invariant("room_schema_matches_entities"), ref.invariant("cached_audio_plays_offline"), ref.invariant("secrets_encrypted_and_unlogged"), ref.invariant("storage_layout_and_authority")]
 }
 
 ael.Component("update_check") {
@@ -301,8 +344,9 @@ ael.Component("domain_model") {
 ael.Component("dev_tooling") {
     runtime = "local_scripts_and_android_debug"
     title = "Development and verification tooling"
-    statement = "Provides deterministic check-fast checks, the jsdom extraction harness, the mock HTTP backend, and the debug broadcast control receiver."
+    statement = "Provides deterministic check-fast checks, the jsdom extraction harness, the mock HTTP backend, the debug-only broadcast control receiver, and isolated-package build tooling."
     implements = [ref.interface("mock_backend_http")]
+    preserves = [ref.invariant("verification_tooling_contract")]
     satisfies = [ref.requirement("dev_verification")]
 }
 
@@ -349,10 +393,10 @@ ael.Operation(ref.component("reading_service"), "capture_url_page") {
         ref.component("script_cleaning").operation("segment_with_rules"),
     ]
     writes = [ref.component("reading_service").state("ui_states")]
-    preserves = [ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("extraction_click_policy_in_kotlin")]
+    preserves = [ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("extraction_click_policy_in_kotlin"), ref.invariant("capture_entry_routing")]
     satisfies = [ref.requirement("local_capture_library")]
     errors = {
-        needs_user_action = "Login, captcha, or anti-bot signals surface a retryable page error and never trigger automatic form submission."
+        needs_user_action = "Login, captcha, or anti-bot signals surface a retryable page error and never trigger automatic login, form submission, or payment."
         no_body = "Empty extraction returns a guidance error asking for visible body text or text capture."
         stale = "Results arriving after a newer capture epoch are silently discarded."
     }
@@ -363,7 +407,7 @@ ael.Operation(ref.component("reading_service"), "capture_text_or_file") {
     statement = "Normalizes pasted text, shared text, or an imported text file into a preview with deterministic rule segmentation."
     calls = [ref.component("script_cleaning").operation("segment_with_rules")]
     writes = [ref.component("reading_service").state("ui_states")]
-    preserves = [ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded")]
+    preserves = [ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("capture_entry_routing")]
     satisfies = [ref.requirement("local_capture_library")]
     errors = {
         read_failed = "Document read or decoding failures surface a retryable capture error without creating a Resource."
@@ -404,11 +448,11 @@ ael.Operation(ref.component("reading_service"), "open_and_play_resource") {
         ref.component("audio_playback").operation("play_clip"),
     ]
     writes = [ref.component("reading_service").state("ui_states")]
-    preserves = [ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("cached_audio_plays_offline"), ref.invariant("segment_synthesis_isolation")]
+    preserves = [ref.invariant("derived_state_sync"), ref.invariant("stale_async_results_discarded"), ref.invariant("cached_audio_plays_offline"), ref.invariant("segment_synthesis_isolation"), ref.invariant("playback_intent_ownership")]
     satisfies = [ref.requirement("byok_tts_playback")]
     errors = {
         no_key = "Missing credentials show NO_KEY guidance without issuing synthesis requests."
-        segment_failed = "A failed Segment is marked ERROR while cached audio and other segments remain usable."
+        segment_failed = "A failed Segment is marked ERROR while cached audio and other segments remain usable; prefetch failure does not interrupt current playback or write a global error."
     }
 }
 
@@ -447,7 +491,7 @@ ael.Operation(ref.component("reading_service"), "check_for_update") {
     writes = [ref.component("reading_service").state("ui_states")]
     satisfies = [ref.requirement("update_notification")]
     errors = {
-        auto_failed = "Automatic failures stay silent and do not refresh the cooldown timestamp."
+        auto_failed = "Automatic failures stay silent and do not refresh the cooldown timestamp, so the next launch retries."
         manual_failed = "Manual failures show the reason in the settings version section."
     }
 }
@@ -455,7 +499,8 @@ ael.Operation(ref.component("reading_service"), "check_for_update") {
 ael.Operation(ref.component("capture_extraction"), "extract_page") {
     title = "Extract expanded page content"
     statement = "Runs template, Readability, or density extraction in the page, expands safe hidden content, and returns structured extraction results."
-    preserves = [ref.invariant("extraction_click_policy_in_kotlin")]
+    description = "Template, Readability, and density paths operate on extraction copies so the user's browsing page stays unchanged; only templates declaring revealSelectors clear hidden content, generic and plain-text paths keep the page as-is, inline-only WeChat section stacks become paragraphs for Readability scoring, and copyright removal deletes only short blocks without long-body structures."
+    preserves = [ref.invariant("extraction_click_policy_in_kotlin"), ref.invariant("extraction_content_rules")]
     satisfies = [ref.requirement("local_capture_library")]
     errors = {
         page_failure = "Extraction failures raise PageExtractionException surfaced by the service as a retryable page error."
@@ -472,6 +517,7 @@ ael.Operation(ref.component("script_cleaning"), "segment_with_rules") {
 ael.Operation(ref.component("script_cleaning"), "clean_markdown") {
     title = "Clean Markdown with LLM"
     statement = "Chunks Markdown under 8000 characters, requests strict JSON segments, retries once on invalid output, and returns validated drafts."
+    description = "Chunks Markdown by heading and paragraph under 8000 characters and requires {\"segments\":[{\"text\":\"...\",\"kind\":\"heading|paragraph|quote\"}]}; invalid JSON or missing fields retry once and then fall back to rule segmentation. OpenAiCompatibleClient owns HTTP and error mapping while LlmScriptCleaner owns prompt, chunking, and parsing; endpoints trim trailing slashes with blank falling back to the default OpenRouter endpoint; logs record method and status only."
     satisfies = [ref.requirement("llm_script_cleaning")]
     errors = {
         empty = "Empty input fails without calling the LLM."
@@ -483,6 +529,7 @@ ael.Operation(ref.component("script_cleaning"), "clean_markdown") {
 ael.Operation(ref.component("tts_synthesis"), "synthesize_segment") {
     title = "Synthesize one Segment"
     statement = "Routes the model to its vendor synthesizer and writes downloaded or decoded audio atomically to the destination file."
+    description = "StepFun and Qwen use non-streaming requests: 2xx writes <destination>.tmp and renames atomically; 429, 5xx, timeouts, and IO failures retry twice with exponential backoff while other 4xx fail immediately; logs record status codes and retry counts without keys or bodies. Qwen prefers Base64 output.audio.data and otherwise downloads output.audio.url, upgrading non-loopback http:// to https:// for Android release cleartext policy. Unreadable clip duration throws a retryable SpeechException instead of returning zero."
     satisfies = [ref.requirement("byok_tts_playback")]
     errors = {
         missing_key = "Missing credentials fail before any network call."
@@ -538,6 +585,7 @@ ael.Operation(ref.component("local_storage"), "persist_settings") {
 ael.Operation(ref.component("update_check"), "check_latest_release") {
     title = "Fetch latest release"
     statement = "Requests the GitHub latest release endpoint and parses version, APK download URL, notes, and fallback page URL."
+    description = "Only /releases/latest is requested, excluding Draft and Pre-release entries; downloads prefer the listen-reader-<version>.apk asset and fall back to the Release html_url when absent."
     satisfies = [ref.requirement("update_notification")]
     errors = {
         malformed = "Malformed responses raise UpdateCheckException without exposing internals."
@@ -554,6 +602,7 @@ ael.Operation(ref.component("dev_tooling"), "mock_e2e_backend") {
 ael.Operation(ref.component("dev_tooling"), "js_extract_harness") {
     title = "Run jsdom extraction harness"
     statement = "Loads readability, l1, l3, templates, and fixtures into jsdom and executes extract, collect, click, and validation operations."
+    description = "Runs page scripts with runScripts set to dangerously, fills innerText and geometry shims, and keeps click decisions in Kotlin."
     satisfies = [ref.requirement("dev_verification")]
 }
 
@@ -644,6 +693,7 @@ ael.Decision("local_first_byok") {
 ael.Decision("encrypted_keystore_credentials") {
     title = "Encrypt credentials with Android Keystore"
     statement = "Provider keys are encrypted with Android Keystore AES-GCM entries and exposed only through write-only configured flags."
+    description = "Keys are stored encrypted in DataStore, write-only in the UI, and a blank key field preserves the existing value; decryption failures behave as unconfigured without crashing."
     rationale = "Keeps plaintext keys out of preferences and backups while making undecryptable keys behave as unconfigured rather than crashing."
     rejected_alternatives = {
         plaintext_datastore = "Leaks provider keys to root access, backup, and debugging tools."
@@ -655,6 +705,7 @@ ael.Decision("encrypted_keystore_credentials") {
 ael.Decision("llm_cleaning_with_rule_fallback") {
     title = "Optional LLM cleaning with rule fallback"
     statement = "LLM script cleaning is optional and always paired with deterministic rule segmentation fallback when credentials are absent or cleaning fails."
+    description = "OpenAiCompatibleClient owns HTTP and error mapping while LlmScriptCleaner owns prompt assembly, heading and paragraph chunking under 8000 characters, and strict JSON parsing of segments with heading, paragraph, or quote kinds; invalid JSON or missing fields retry once and then fall back to rule segmentation. Endpoints trim trailing slashes and blank endpoints fall back to the default OpenRouter endpoint, and logs record method and status only."
     rationale = "Keeps capture usable without any LLM configuration while still improving speech segmentation when an OpenAI-compatible service is available."
     rejected_alternatives = {
         llm_required = "Blocks capture and playback entirely when users have no LLM key or network."
@@ -666,6 +717,7 @@ ael.Decision("llm_cleaning_with_rule_fallback") {
 ael.Decision("webview_js_extraction_with_kotlin_policy") {
     title = "WebView JS extraction with Kotlin click policy"
     statement = "Extraction runs injected readability and template scripts in WebView while Kotlin L3Rules alone decides which revealed candidates may be clicked."
+    description = "L3Rules is a pure JVM-testable function outside page context; only templates declaring revealSelectors clear hidden content, generic and plain-text paths keep the page unchanged, and hidden clearing runs on an extraction copy."
     rationale = "Reuses live page DOM and lazy-loaded content while keeping click safety testable in JVM unit tests and preventing page scripts from mutating user-visible pages."
     rejected_alternatives = {
         server_side_fetch = "Misses JavaScript-rendered pages, anti-bot states, and user login context."
@@ -698,11 +750,14 @@ ael.Decision("epoch_based_async_cancellation") {
 
 ael.Decision("comment_free_first_party_source") {
     title = "Comment-free first-party source"
-    statement = "First-party source carries no comments and relies on naming, types, tests, and this specification plus ADRs for rationale."
-    rationale = "Comments drift without enforcement and previously mixed tautologies, stale summaries, and excuses for fallback behavior; a strict zero budget keeps rationale in reviewable documents."
+    statement = "First-party source carries no comments and relies on naming, types, tests, and this specification for rationale."
+    description = "KDoc, line, block, XML, and CI comments stay out of first-party code; only Python shebang and PEP 723 metadata, readability.js, app/schemas/, and test fixtures are exempt, while .githooks/ remains in the scanned budget. app/comment-baseline.txt starts at zero and only shrinks through UPDATE_COMMENT_BASELINE=1. Silent fallbacks are fixed under issues instead of explained in comments; the original audit issues #24 through #28 are closed, including navigation-only Not implemented filtering and the shared LibraryItem mapping."
+    rationale = "Comments drift without enforcement and previously mixed tautologies, stale summaries, and excuses for fallback behavior; one zero-budget gate keeps rationale in this single specification."
     rejected_alternatives = {
         mandatory_kdoc = "Duplicates type signatures and drifts whenever signatures change."
         selective_comments = "Requires judgment calls per file and silently accumulates stale explanations."
+        separate_decision_store = "Separate decision documents duplicate governance outside this architecture spec."
+        fallback_comments = "Explaining a silent fallback in a comment spreads the bad implementation instead of opening an issue and fixing it."
     }
     governs = [ref.component("android_shell"), ref.component("reading_service"), ref.component("capture_extraction"), ref.component("script_cleaning"), ref.component("tts_synthesis"), ref.component("audio_playback"), ref.component("local_storage"), ref.component("update_check"), ref.component("domain_model"), ref.component("dev_tooling")]
 }
@@ -716,6 +771,20 @@ ael.Decision("tiered_local_verification_ladder") {
         no_device_verification = "Leaves WebView, Media3, and network integration regressions unproven until release."
     }
     governs = [ref.component("dev_tooling"), ref.component("dev_tooling").operation("mock_e2e_backend"), ref.component("dev_tooling").operation("js_extract_harness")]
+}
+
+ael.Decision("notion_design_language") {
+    title = "Notion design language"
+    statement = "The Compose UI uses a warm paper palette, one structural blue accent, system sans typography, and a single dark night island."
+    description = "A warm paper canvas with white surface cards and 1px hairlines carries hierarchy. #0075DE is the only structural accent and is used for primary actions, selected states, and progress fill; links use #005BAB in light and #62AEF0 in dark; status, error, and destructive actions never use semantic red or green buttons. Typography uses system sans with no bundled Inter, Chinese never tightens tracking, body and button tracking stay at 0, and negative tracking applies only to headings at 22sp or above (library 32/-0.6; player and preview 24 to 26/-0.3). The continue-listening Resource card is the only dark island (#213183 light, #2A3166 dark); sky, purple, teal, green, orange, and pink sticker colors decorate Source type tiles, flow dots, and status dots only and never fill buttons or structural blocks. Radii: cards 12px, night island and dialogs 16px, inputs 4px, CTA pills fully rounded; 1px hairlines carry default elevation with light lift allowed only on sheets and dialogs; dialog actions stay text links plus the single blue pill. Meta text uses #716C65 on canvas, #78736C on white surface, and #9A958E in dark; input borders #DDD in light and #3A3A37 in dark intentionally fall below WCAG 1.4.11 3:1 because fields also carry labels and placeholders and focus switches the border to blue. Light and dark are structurally isomorphic with swapped tokens for layout, spacing, typography, semantic roles, testTags, and interactions; LrColors in ui/theme/Color.kt is the sole token exit, new UI takes colors only from it, and UiSnapshotTest real-render snapshots are manually reviewed rather than locking color literals in assertions. docs/design/ui-v2.md remains a historical record; adding another structural accent or a second dark island requires a new decision in this specification rather than a local color, and changing button or status-card shapes confirms the primary action and dark island stay unique."
+    rationale = "The old ochre accent, pure white backdrop, separator-heavy groups, and inconsistent dark skeleton read as a feature list rather than a sheet made for long reading; warm paper, white cards, hairlines, one blue action, and one dark hero give a calm reading surface across library, capture, preview, playback, and settings."
+    rejected_alternatives = {
+        ochre_red_accent = "Competes with the link and action signal and breaks the single blue affordance language."
+        bundled_inter_tight_cjk_tracking = "Adds font payload while Chinese glyphs are already dense enough that tighter tracking hurts legibility; negative tracking stays reserved for large headings."
+        multiple_dark_islands = "Multiple dark blocks fragment each page into competing hero zones and break the single continue-listening emphasis."
+        semantic_red_green_buttons = "Semantic status colors as buttons compete with the brand blue click signal and blur action hierarchy."
+    }
+    governs = [ref.component("android_shell")]
 }
 
 ael.Assumption("kotlin_bound_by_file_anchors") {
@@ -732,6 +801,10 @@ impl.Bind(ref.component("android_shell")) {
         impl.file("app/src/main/java/com/cnife/listenreader/ListenReaderApp.kt", purpose = "Application container holder and Compose theme root."),
         impl.file("app/src/main/java/com/cnife/listenreader/di/AppContainer.kt", purpose = "Manual dependency assembly for ports and the reading service."),
         impl.file("app/src/main/java/com/cnife/listenreader/ui/nav/AppNavHost.kt", purpose = "Compose route graph from library through settings."),
+        impl.file("app/src/main/java/com/cnife/listenreader/ui/theme/Color.kt", purpose = "LrColors token definitions and the sole color exit for light and dark themes."),
+        impl.file("app/src/main/java/com/cnife/listenreader/ui/theme/Shapes.kt", purpose = "Card, night island, sheet, input, and CTA pill corner radii."),
+        impl.file("app/src/main/java/com/cnife/listenreader/ui/theme/Theme.kt", purpose = "Compose Material theme wiring for color, shapes, and typography."),
+        impl.file("app/src/main/java/com/cnife/listenreader/ui/theme/Type.kt", purpose = "System sans typography with negative tracking limited to large headings."),
     ]
 }
 
@@ -923,7 +996,13 @@ impl.Bind(ref.requirement("dev_verification")) {
 
 impl.Bind(ref.constraint("comment_free_first_party_source")) {
     verified_by = [
-        impl.file("app/src/test/java/com/cnife/listenreader/CommentPolicyTest.kt", purpose = "Enforces monotonically decreasing comment budgets across first-party sources."),
+        impl.file("app/src/test/java/com/cnife/listenreader/CommentPolicyTest.kt", purpose = "Enforces zero-default per-file comment budgets from app/comment-baseline.txt with UPDATE_COMMENT_BASELINE=1 tightening only."),
+    ]
+}
+
+impl.Bind(ref.decision("notion_design_language")) {
+    verified_by = [
+        impl.file("app/src/test/java/com/cnife/listenreader/ui/UiSnapshotTest.kt", purpose = "Real-render snapshots across library, capture, preview, player, settings, and dark theme for manual visual review rather than color assertions."),
     ]
 }
 

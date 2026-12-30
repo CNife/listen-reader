@@ -167,7 +167,7 @@ git status --porcelain   # 应无遗留的构建脚本或源码改动
 - 广播：`dump_state` 的单行 JSON
 - 设备：`hs see` 截图，或 `hs ui` 中目标节点的文本与 `bounds`
 
-`.no-mistakes.yaml` 的 `test.instructions` 是同一阶梯的自动化执行契约。
+`just check-full` 覆盖上述阶梯的确定性部分；设备 E2E 仍按本文与 verify-listen-reader 技能执行。
 
 ## 附录：手工驱动网页提取宿主
 

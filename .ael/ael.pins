@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "requirement.byok_tts_playback": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
+          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+        },
+        "app/src/test/java/com/cnife/listenreader/tts/QwenSpeechSynthesizerTest.kt": {
+          "content_hash": "51433ddee384f680b9b602bc0cf9cc4f706c11955896d60d2a6dc9c1ba2e1edd"
+        },
+        "app/src/test/java/com/cnife/listenreader/tts/SelfHostedSpeechSynthesizerTest.kt": {
+          "content_hash": "6698731f823e499f894354907fdb73e7f4a8f42fdb6bffbec6575666657944f9"
+        },
+        "app/src/test/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizerTest.kt": {
+          "content_hash": "a6576d6ccf6b93dbc7d84c809a2add94b098651a6d4ca5d66e6e557f2371abf1"
+        }
+      }
+    },
+    "requirement.dev_verification": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/capture/webview/JsExtractorContractTest.kt": {
+          "content_hash": "47459aa03a94ef549d79e875300265785caecd8b8bba2fa663da3bd26caa8b36"
+        },
+        "app/src/test/java/com/cnife/listenreader/debug/DebugControlReceiverTest.kt": {
+          "content_hash": "7c2f37f1ae2608cad9d8ce026374bd781e43327e04e681ea7fedd68556f733fa"
+        }
+      }
+    },
+    "requirement.llm_script_cleaning": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/l2/LlmScriptCleanerTest.kt": {
+          "content_hash": "7ec5ba25f4d8b578841267f3943e8e96114a5a5988018e4048e438df2b9251a1"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/L2FlowTest.kt": {
+          "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
+        }
+      }
+    },
+    "requirement.local_capture_library": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/FileCaptureFlowTest.kt": {
+          "content_hash": "f8c55a336989960b27d605f8832547cd8ccb064f16538a13103971f4d3e5f1ab"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/TextCaptureFlowTest.kt": {
+          "content_hash": "a6cdfa03cff7a9a1840b3f931c8f70b1e6a2e60f4fa018899c850fd68ac3387a"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/UrlCaptureFlowTest.kt": {
+          "content_hash": "79bb5aea8c3e6eb7a9c4f5cffb627cddaeadb672c5ec6115c4bf7cfead703ec6"
+        }
+      }
+    },
+    "requirement.update_notification": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/UpdateCheckFlowTest.kt": {
+          "content_hash": "289dc1b536242f8188c2e9826e224e2e849a067beab16a66ba864f2eb66aebad"
+        },
+        "app/src/test/java/com/cnife/listenreader/update/GitHubReleaseCheckerTest.kt": {
+          "content_hash": "8bb6f053aa6fa50c0a4b021e31286c85518d898ffb33ce4fcdf09fe05a70f485"
+        }
+      }
+    },
+    "constraint.comment_free_first_party_source": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/CommentPolicyTest.kt": {
+          "content_hash": "e87b2e6836374826c704947632c21f8a3d778477129ced5d45f49cfe0142ce29"
+        }
+      }
+    },
+    "constraint.release_version_mapping": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/core/AppVersionTest.kt": {
+          "content_hash": "f7e39c2b295788eb13ed5f273cd3d95a7e133797684e227b9f880a961c284ab4"
+        }
+      }
+    },
+    "invariant.cached_audio_plays_offline": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/data/library/RoomLibraryStoreTest.kt": {
+          "content_hash": "42c43c15624f241c06cf3420a3738a7b9726b9795b14989cc93c35f6f28df5df"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
+          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+        }
+      }
+    },
+    "invariant.derived_state_sync": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/L2FlowTest.kt": {
+          "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
+          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+        }
+      }
+    },
+    "invariant.extraction_click_policy_in_kotlin": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/capture/webview/JsExtractorContractTest.kt": {
+          "content_hash": "47459aa03a94ef549d79e875300265785caecd8b8bba2fa663da3bd26caa8b36"
+        },
+        "app/src/test/java/com/cnife/listenreader/capture/webview/L3RulesTest.kt": {
+          "content_hash": "a16c145f7adb93839df2efcdda0e93f6883bcd90afb952a41b295e0a16992c02"
+        }
+      }
+    },
+    "invariant.room_schema_matches_entities": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/ArchitectureContractTest.kt": {
+          "content_hash": "584e1a5ea4472eeedc91eb3fd7f194a2a61cae9f5cae44690a173cff7fc2cd22"
+        }
+      }
+    },
+    "invariant.secrets_encrypted_and_unlogged": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/data/settings/DataStoreSettingsStoreTest.kt": {
+          "content_hash": "51530eebcc6c47c8b11b2031bd41d6a1ee788d36031a6fa8fa872e97c951e80d"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/DefaultReadingServiceTest.kt": {
+          "content_hash": "b2f2816709a9fb972028dff8f92ac51cfab6947c333ab3d938ca2f59912645b8"
+        }
+      }
+    },
+    "invariant.segment_synthesis_isolation": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
+          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
+          "content_hash": "c0f0a95c89ea6d9e8ecdf0d81856929af2ad33b2fd6477f9626f5cee6c9e1e38"
+        }
+      }
+    },
+    "invariant.single_state_orchestration": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/DefaultReadingServiceTest.kt": {
+          "content_hash": "b2f2816709a9fb972028dff8f92ac51cfab6947c333ab3d938ca2f59912645b8"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/LibraryFlowTest.kt": {
+          "content_hash": "62365a8080fdf78ad2c0ebaf5747b6c4b8112083d33e67e3d4598a48f780638b"
+        }
+      }
+    },
+    "invariant.stale_async_results_discarded": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/service/L2FlowTest.kt": {
+          "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
+          "content_hash": "c0f0a95c89ea6d9e8ecdf0d81856929af2ad33b2fd6477f9626f5cee6c9e1e38"
+        },
+        "app/src/test/java/com/cnife/listenreader/service/UrlCaptureFlowTest.kt": {
+          "content_hash": "79bb5aea8c3e6eb7a9c4f5cffb627cddaeadb672c5ec6115c4bf7cfead703ec6"
+        }
+      }
+    },
+    "invariant.suspend_io_without_run_blocking": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/ArchitectureContractTest.kt": {
+          "content_hash": "584e1a5ea4472eeedc91eb3fd7f194a2a61cae9f5cae44690a173cff7fc2cd22"
+        }
+      }
+    },
+    "decision.notion_design_language": {
+      "verifier_files": {
+        "app/src/test/java/com/cnife/listenreader/ui/UiSnapshotTest.kt": {
+          "content_hash": "afb65d99b7f6411c32c344a5f625c90043e030c38ea379c74bdce7b90dba0050"
+        }
+      }
+    }
+  }
+}

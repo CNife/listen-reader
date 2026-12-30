@@ -1,3 +1,14 @@
+# Listen Reader
+
+本地优先的 Android 朗读应用：采集网页、文本或文本文件，经 LLM 清洗分段与 TTS 合成后交给 Media3 后台播放，数据与密钥都只存在本机。
+
+## 工作区
+
+- 门禁单一入口见 `justfile`：提交前运行 `just check-fast`（`.githooks/pre-commit` 调同一脚本；Gradle 同步时自动写入 `core.hooksPath`，也可运行 `just setup`），推送或合入前运行 `just check-full`（含 `ael-check`）。
+- 交付走功能分支 + PR：CI 见 `.github/workflows/ci.yml`（`check-fast`、`lint`、`test`、`build`、`ael` 并行任务，另有 `.github/dependabot.yml` 依赖巡检），main 分支保护要求这些检查通过，经潭渊批准后合并。
+- 发版推 `vX.Y.Z` tag，由 `.github/workflows/release.yml` 构建校验并发布 GitHub Release；流程细则见 `docs/agents/release.md`。
+- `README.md` 面向用户，仅在显式文档任务或发版前集中修订，不随代码 PR 顺手修改。
+
 ## 架构不变量
 
 - **单一状态编排**：`service/` 是唯一状态编排层，默认运行在 `Dispatchers.Main.immediate`。数据层、网络与文件 IO 的异常必须在 `service/` 捕获并写入用户当时可见的 `State.error`；初始化、打开资源、刷新资料库、设置写入等兄弟入口共用同一兜底。
@@ -7,7 +18,7 @@
 ## 上下文指针
 
 - **验证与设备调试**：自验证阶梯（JVM 基线、视觉快照、免改源码 E2E）、`hs` 驱动与清理步骤见 `docs/agents/verification.md`；真实模拟器端到端验证走 `.agents/skills/verify-listen-reader/SKILL.md`。
-- **领域建模与架构取舍**：术语见 `GLOSSARY.md`，决策见 `docs/adr/`，消费约定见 `docs/agents/domain.md`。
+- **领域建模与架构取舍**：探索代码、讨论概念或命名（代码、测试、issue）前先读 `GLOSSARY.md`，沿用词表术语并避开禁用同义词；组件边界、架构不变量、编码约定与视觉设计语言决策统一以 `.ael/system.k` 为准（`ael map`、`ael contract <file>`，改动后跑 `just ael-check` 并按需 `ael pin`）；输出与其冲突时显式指出；新术语或用词冲突按 `domain-modeling` 当场确认并更新。
 - **需求与缺陷单**：GitHub Issues @ `CNife/listen-reader`，查询、认领、阻塞关联与 Wayfinder 地图见 `docs/agents/issue-tracker.md`。
 - **设计与调研**：`docs/design/`（历史设计稿）、`docs/research/`（TTS 选型与网页提取调研）。
-- **发布与自动化契约**：功能分支提交后运行 `no-mistakes axi run --intent "<本次要达成的目标>"`，PR 经潭渊批准后合并；规则见 `.no-mistakes.yaml`，CI 与发版见 `.github/workflows/`，提交门禁见 `.githooks/pre-commit`。
+- **发版与客户端更新检查**：发版流程、签名 secrets、版本规则与检查更新契约见 `docs/agents/release.md`。

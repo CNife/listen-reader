@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,7 +29,6 @@ import com.cnife.listenreader.ui.settings.TtsSettingsSection
 import com.cnife.listenreader.ui.theme.ListenReaderTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,26 +71,7 @@ class TtsSettingsSectionTest {
         composeRule.onNodeWithTag("tts-active-model").assertTextContains(TtsModels.QWEN_FLASH)
         composeRule.onNodeWithText("千问 API Key").assertIsDisplayed()
         composeRule.onNodeWithTag("tts-current-voice").assertTextContains("龙安欢")
-
-        composeRule.onNodeWithTag("tts-service-SELF").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(TtsModels.SELF, service.settings.value.ttsModel)
-        assertEquals(Voices.SERENA, service.settings.value.voice)
-        composeRule.onNodeWithTag("tts-endpoint").assertIsDisplayed()
-        composeRule.onNodeWithTag("tts-current-voice").assertTextContains("Serena")
-    }
-
-    @Test
-    fun `self service without endpoint reports a missing address`() {
-        val service = FakeReadingService(
-            initialSettings = SettingsState(ttsModel = TtsModels.SELF, selfEndpoint = ""),
-        )
-        setSection(service)
-
-        composeRule.onNodeWithTag("tts-status").assertTextContains("缺少地址")
-        composeRule.onNodeWithTag("tts-warning").assertIsDisplayed()
-        composeRule.onNodeWithTag("tts-save").assertIsNotEnabled()
+        composeRule.onNodeWithText("自建").assertDoesNotExist()
     }
 
     @Test
@@ -118,75 +97,6 @@ class TtsSettingsSectionTest {
 
         assertEquals("sk-qwen-test", service.lastSavedQwenKey)
         composeRule.onNodeWithTag("tts-status").assertTextContains("已配置")
-    }
-
-    @Test
-    fun `self credential saves endpoint and key without touching the other service`() {
-        val service = FakeReadingService(
-            initialSettings = SettingsState(
-                ttsModel = TtsModels.SELF,
-                selfEndpoint = "https://tts.example.test",
-                stepFunKeyConfigured = true,
-            ),
-        )
-        setSection(service)
-
-        composeRule.onNodeWithTag("tts-endpoint").performScrollTo().assertTextContains("https://tts.example.test")
-        composeRule.onNodeWithTag("tts-save").assertIsEnabled()
-        composeRule.onNodeWithTag("tts-key").performScrollTo().performTextInput("self-secret")
-        composeRule.onNodeWithTag("tts-save").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        assertEquals("https://tts.example.test" to "self-secret", service.lastSelfSave)
-        composeRule.onNodeWithTag("tts-status").assertTextContains("已配置")
-        assertTrue(service.settings.value.stepFunKeyConfigured)
-    }
-
-    @Test
-    fun `saving an endpoint that normalizes to the saved value re-enables test`() {
-        val service = FakeReadingService(
-            initialSettings = SettingsState(
-                ttsModel = TtsModels.SELF,
-                selfEndpoint = "https://tts.example.test",
-            ),
-        )
-        setSection(service)
-
-        composeRule.onNodeWithTag("tts-endpoint").performScrollTo().performTextClearance()
-        composeRule.onNodeWithTag("tts-endpoint").performTextInput("https://tts.example.test/")
-        composeRule.onNodeWithTag("tts-test").performScrollTo().assertIsEnabled()
-        composeRule.onNodeWithTag("tts-unsaved").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("tts-save").performScrollTo().performClick()
-        composeRule.waitForIdle()
-
-        assertEquals("https://tts.example.test/" to "", service.lastSelfSave)
-        assertEquals("https://tts.example.test", service.settings.value.selfEndpoint)
-        composeRule.onNodeWithTag("tts-unsaved").assertDoesNotExist()
-        composeRule.onNodeWithTag("tts-test").performScrollTo().assertIsEnabled()
-    }
-
-    @Test
-    fun `blank self endpoint hides the unsaved guidance and clear dialog copy is accurate`() {
-        val service = FakeReadingService(
-            initialSettings = SettingsState(
-                ttsModel = TtsModels.SELF,
-                selfEndpoint = "https://tts.example.test",
-                selfKeyConfigured = true,
-            ),
-        )
-        setSection(service)
-
-        composeRule.onNodeWithTag("tts-endpoint").performScrollTo().performTextClearance()
-        composeRule.onNodeWithTag("tts-save").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag("tts-test").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag("tts-unsaved").assertDoesNotExist()
-
-        composeRule.onNodeWithTag("tts-clear-key").performScrollTo().performClick()
-        composeRule.onNodeWithText("清除后，若服务端开启了鉴权，需要重新填写 Key 才能继续朗读。")
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag("tts-clear-cancel").performClick()
-        composeRule.waitForIdle()
     }
 
     @Test

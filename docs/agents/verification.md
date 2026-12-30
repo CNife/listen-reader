@@ -37,8 +37,7 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `settings-missing-key.png` | 设置页缺少 Key 的告警形态（服务卡内的提示条与禁用保存） |
 | `settings-font-scale-2x.png` | 设置页在 2.0× 字体缩放下的服务选择、凭据表单与播放偏好 |
 | `settings-update.png` | 设置页维护卡（存储清理、自动检查开关、远端版本信息与检查结果） |
-| `settings-self-card.png` | 设置页自建服务表单（地址、可选 Key、保存与连接测试） |
-| `settings-self-key.png` | 设置页自建服务表单（Key 已配置：清除 Key 入口与音色） |
+| `settings-qwen.png` | 设置页千问选中态（服务摘要、凭据表单与音色） |
 | `player-font-scale-2x.png` | 播放页在 2.0× 字体缩放下的 dock 与正文 |
 | `voice-font-scale-2x.png` | 音色弹层在 2.0× 字体缩放下的单选行与完成按钮 |
 
@@ -132,7 +131,7 @@ $ADB --es cmd clear_state
 
 | `cmd` | 作用 | 关键 extra |
 | --- | --- | --- |
-| `configure` | 覆写 StepFun / 千问 / 自建 / 更新源端点并写设置 | `stepfun_endpoint`、`stepfun_key`、`qwen_endpoint`、`qwen_key`、`self_endpoint`、`self_key`、`llm_endpoint`、`llm_model`、`llm_key`、`update_endpoint`、`tts_model`、`voice`、`theme`、`prefetch_count`(int)、`playback_speed`(float) |
+| `configure` | 覆写 StepFun / 千问 / 更新源端点并写设置 | `stepfun_endpoint`、`stepfun_key`、`qwen_endpoint`、`qwen_key`、`llm_endpoint`、`llm_model`、`llm_key`、`update_endpoint`、`tts_model`、`voice`、`theme`、`prefetch_count`(int)、`playback_speed`(float) |
 | `seed_resource` | 落一条 Resource + 规则分段 | `title`、`text`、`source_kind`（`TEXT`/`URL`/`FILE`）、`source_url`、`open`(bool) |
 | `dump_state` | 输出单行 JSON 状态快照 | — |
 | `clear_state` | 清库、清音频/快照/试听目录、复原端点 | — |

@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.model.Voices
@@ -58,11 +57,9 @@ fun TtsSettingsSection(service: ReadingService) {
         onModelChange = service::setModel,
         onSaveStepFunKey = service::saveStepFunKey,
         onSaveQwenKey = service::saveQwenKey,
-        onSaveSelfConfig = service::saveSelfConfig,
         onClearCredential = service::clearTtsCredential,
         onTestStepFun = service::testStepFun,
         onTestQwen = service::testQwen,
-        onTestSelf = service::testSelf,
         onVoiceChange = service::setVoice,
         onPreviewVoice = service::previewVoice,
     )
@@ -75,30 +72,21 @@ internal fun TtsSettingsContent(
     onModelChange: (String) -> Unit,
     onSaveStepFunKey: (String) -> Unit,
     onSaveQwenKey: (String) -> Unit,
-    onSaveSelfConfig: (String, String) -> Unit,
     onClearCredential: (TtsVendor) -> Unit,
     onTestStepFun: () -> Unit,
     onTestQwen: () -> Unit,
-    onTestSelf: () -> Unit,
     onVoiceChange: (String) -> Unit,
     onPreviewVoice: (String) -> Unit,
 ) {
     var stepFunKeyInput by rememberSaveable { mutableStateOf("") }
     var qwenKeyInput by rememberSaveable { mutableStateOf("") }
-    var selfKeyInput by rememberSaveable { mutableStateOf("") }
-    var selfEndpointInput by rememberSaveable(state.selfEndpoint) { mutableStateOf(state.selfEndpoint) }
     var showVoiceSheet by rememberSaveable { mutableStateOf(false) }
 
     val vendor = TtsModels.vendorOf(state.ttsModel)
     val configured = state.activeTtsKeyConfigured
-    val missingText = if (vendor == TtsVendor.SELF) "缺少地址" else "缺少 Key"
     val unsaved = when (vendor) {
         TtsVendor.STEPFUN -> stepFunKeyInput.isNotBlank()
         TtsVendor.QWEN -> qwenKeyInput.isNotBlank()
-        TtsVendor.SELF ->
-            selfEndpointInput.trim().trimEnd('/').ifBlank { SelfDefaults.BASE_URL } !=
-                state.selfEndpoint.trim().trimEnd('/').ifBlank { SelfDefaults.BASE_URL } ||
-                selfKeyInput.isNotBlank()
     }
 
     LrCard(
@@ -131,7 +119,7 @@ internal fun TtsSettingsContent(
                 StatusDot(color = if (configured) RuleStrong else StickerOrange)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (configured) "已配置" else missingText,
+                    text = if (configured) "已配置" else "缺少 Key",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (configured) Meta else Ink,
                     modifier = Modifier.testTag("tts-status"),
@@ -152,7 +140,7 @@ internal fun TtsSettingsContent(
                 StatusDot(color = StickerOrange)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "所选服务$missingText，朗读无法开始。填入并保存后立即生效。",
+                    text = "所选服务缺少 Key，朗读无法开始。填入并保存后立即生效。",
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink,
                 )
@@ -242,46 +230,6 @@ internal fun TtsSettingsContent(
                 clearTag = "tts-clear-key",
                 clearTitle = "清除千问 Key？",
                 clearBody = "清除后需要重新填写 Key 才能继续朗读。",
-                clearConfirmTag = "tts-clear-confirm",
-                clearCancelTag = "tts-clear-cancel",
-            )
-
-            TtsVendor.SELF -> CredentialEditor(
-                fields = listOf(
-                    CredentialField(
-                        value = selfEndpointInput,
-                        onValueChange = { selfEndpointInput = it },
-                        label = "服务地址",
-                        testTag = "tts-endpoint",
-                        placeholder = SelfDefaults.BASE_URL,
-                    ),
-                    CredentialField(
-                        value = selfKeyInput,
-                        onValueChange = { selfKeyInput = it },
-                        label = "服务 Key（可选）",
-                        testTag = "tts-key",
-                        placeholder = "服务端未开启鉴权时留空",
-                        masked = true,
-                        supportingText = if (state.selfKeyConfigured) "留空保存不会改动已存 Key。" else "服务端未开启鉴权时可留空。",
-                    ),
-                ),
-                canSave = selfEndpointInput.isNotBlank(),
-                test = state.selfTest,
-                unsavedChanges = unsaved,
-                unsavedHintTag = "tts-unsaved",
-                showClear = state.selfKeyConfigured,
-                onSave = {
-                    onSaveSelfConfig(selfEndpointInput, selfKeyInput)
-                    selfKeyInput = ""
-                },
-                onTest = onTestSelf,
-                onClear = { onClearCredential(TtsVendor.SELF) },
-                saveTag = "tts-save",
-                testTag = "tts-test",
-                testStatusTag = "tts-test-status",
-                clearTag = "tts-clear-key",
-                clearTitle = "清除自建服务 Key？",
-                clearBody = "清除后，若服务端开启了鉴权，需要重新填写 Key 才能继续朗读。",
                 clearConfirmTag = "tts-clear-confirm",
                 clearCancelTag = "tts-clear-cancel",
             )

@@ -9,7 +9,6 @@ import com.cnife.listenreader.model.LlmDefaults
 import com.cnife.listenreader.model.LibraryFilter
 import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.SegmentationSource
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
@@ -73,9 +72,6 @@ class FakeReadingService(
 
     var lastSavedQwenKey: String? = null
     var lastClearedTtsVendor: TtsVendor? = null
-        private set
-    var lastSelfSave: Pair<String, String>? = null
-    var selfTestResult: TestState = TestState.Success("自建服务连接正常")
         private set
     var lastLlmSave: Triple<String, String, String>? = null
         private set
@@ -432,17 +428,6 @@ class FakeReadingService(
         lastSavedQwenKey = key
         _settings.update { it.copy(qwenKeyConfigured = true, ttsMessage = "已保存千问 Key") }
     }
-    override fun saveSelfConfig(endpoint: String, key: String) {
-        lastSelfSave = endpoint to key
-        val normalizedEndpoint = endpoint.trim().trimEnd('/')
-        _settings.update {
-            it.copy(
-                selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
-                selfKeyConfigured = key.isNotBlank() || it.selfKeyConfigured,
-                ttsMessage = "已保存自建服务配置",
-            )
-        }
-    }
     override fun clearTtsCredential(vendor: TtsVendor) {
         lastClearedTtsVendor = vendor
         _settings.update {
@@ -454,10 +439,6 @@ class FakeReadingService(
                 TtsVendor.QWEN -> it.copy(
                     qwenKeyConfigured = false,
                     ttsMessage = "已清除千问 Key",
-                )
-                TtsVendor.SELF -> it.copy(
-                    selfKeyConfigured = false,
-                    ttsMessage = "已清除自建服务 Key",
                 )
             }
         }
@@ -496,10 +477,6 @@ class FakeReadingService(
     override fun testQwen() {
         _settings.update { it.copy(qwenTest = TestState.Running) }
         _settings.update { it.copy(qwenTest = qwenTestResult) }
-    }
-    override fun testSelf() {
-        _settings.update { it.copy(selfTest = TestState.Running) }
-        _settings.update { it.copy(selfTest = selfTestResult) }
     }
     override fun testLlm() {
         _settings.update { it.copy(llmTest = TestState.Success("LLM 连接正常")) }

@@ -40,42 +40,20 @@ class DefaultReadingServiceTest {
     }
 
     @Test
-    fun `clearing self key keeps endpoint and removes stored key`() = runTest {
+    fun `failed stepfun key clear restores configured state with retryable error`() = runTest {
         val settingsStore = FakeSettingsStore()
         val harness = createService(settingsStore = settingsStore)
         advanceUntilIdle()
 
-        harness.service.saveSelfConfig("https://tts.example.test", "self-secret")
+        harness.service.saveStepFunKey("sk-stepfun")
         advanceUntilIdle()
-        assertEquals("self-secret", settingsStore.selfKey())
-        assertTrue(harness.service.settings.value.selfKeyConfigured)
+        assertTrue(harness.service.settings.value.stepFunKeyConfigured)
 
-        harness.service.clearTtsCredential(TtsVendor.SELF)
-        advanceUntilIdle()
-
-        assertNull(settingsStore.selfKey())
-        assertEquals("https://tts.example.test", harness.service.settings.value.selfEndpoint)
-        assertFalse(harness.service.settings.value.selfKeyConfigured)
-        assertEquals("已清除自建服务 Key", harness.service.settings.value.ttsMessage)
-        assertNull(harness.service.settings.value.error)
-        harness.scope.cancel()
-    }
-
-    @Test
-    fun `failed self key clear restores configured state with retryable error`() = runTest {
-        val settingsStore = FakeSettingsStore()
-        val harness = createService(settingsStore = settingsStore)
+        settingsStore.failStepFunKey = true
+        harness.service.clearTtsCredential(TtsVendor.STEPFUN)
         advanceUntilIdle()
 
-        harness.service.saveSelfConfig("https://tts.example.test", "self-secret")
-        advanceUntilIdle()
-        assertTrue(harness.service.settings.value.selfKeyConfigured)
-
-        settingsStore.failSelfConfig = true
-        harness.service.clearTtsCredential(TtsVendor.SELF)
-        advanceUntilIdle()
-
-        assertTrue(harness.service.settings.value.selfKeyConfigured)
+        assertTrue(harness.service.settings.value.stepFunKeyConfigured)
         assertNull(harness.service.settings.value.ttsMessage)
         assertNotNull(harness.service.settings.value.error)
         assertTrue(harness.service.settings.value.error!!.retryable)
@@ -126,8 +104,8 @@ class DefaultReadingServiceTest {
         val harness = createService(settingsStore = settingsStore)
         advanceUntilIdle()
 
-        settingsStore.failSelfConfig = true
-        harness.service.clearTtsCredential(TtsVendor.SELF)
+        settingsStore.failStepFunKey = true
+        harness.service.clearTtsCredential(TtsVendor.STEPFUN)
         advanceUntilIdle()
         assertNotNull(harness.service.settings.value.error)
 

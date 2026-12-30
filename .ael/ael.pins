@@ -6,10 +6,7 @@
           "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
         },
         "app/src/test/java/com/cnife/listenreader/tts/QwenSpeechSynthesizerTest.kt": {
-          "content_hash": "51433ddee384f680b9b602bc0cf9cc4f706c11955896d60d2a6dc9c1ba2e1edd"
-        },
-        "app/src/test/java/com/cnife/listenreader/tts/SelfHostedSpeechSynthesizerTest.kt": {
-          "content_hash": "6698731f823e499f894354907fdb73e7f4a8f42fdb6bffbec6575666657944f9"
+          "content_hash": "9fae3ba47886b6ab80f04c135735889240721d6f4a55fc8d2830bd3e0eff8292"
         },
         "app/src/test/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizerTest.kt": {
           "content_hash": "a6576d6ccf6b93dbc7d84c809a2add94b098651a6d4ca5d66e6e557f2371abf1"
@@ -22,7 +19,7 @@
           "content_hash": "47459aa03a94ef549d79e875300265785caecd8b8bba2fa663da3bd26caa8b36"
         },
         "app/src/test/java/com/cnife/listenreader/debug/DebugControlReceiverTest.kt": {
-          "content_hash": "7c2f37f1ae2608cad9d8ce026374bd781e43327e04e681ea7fedd68556f733fa"
+          "content_hash": "f268ba51cb49ed9e7f1fa7819a7f503d9af2dc8fe28f6d47b3970151eb31aa0b"
         }
       }
     },
@@ -113,10 +110,10 @@
     "invariant.secrets_encrypted_and_unlogged": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/data/settings/DataStoreSettingsStoreTest.kt": {
-          "content_hash": "51530eebcc6c47c8b11b2031bd41d6a1ee788d36031a6fa8fa872e97c951e80d"
+          "content_hash": "7143b9e391a62c1f7a19ba48e5d30b339881f1c6475d9db3b02fe04a3044f807"
         },
         "app/src/test/java/com/cnife/listenreader/service/DefaultReadingServiceTest.kt": {
-          "content_hash": "b2f2816709a9fb972028dff8f92ac51cfab6947c333ab3d938ca2f59912645b8"
+          "content_hash": "4e553e260b0513062e61445f97838ab9eed04e374bdaf413f6b9bd3bfd356c9f"
         }
       }
     },
@@ -133,7 +130,7 @@
     "invariant.single_state_orchestration": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/service/DefaultReadingServiceTest.kt": {
-          "content_hash": "b2f2816709a9fb972028dff8f92ac51cfab6947c333ab3d938ca2f59912645b8"
+          "content_hash": "4e553e260b0513062e61445f97838ab9eed04e374bdaf413f6b9bd3bfd356c9f"
         },
         "app/src/test/java/com/cnife/listenreader/service/LibraryFlowTest.kt": {
           "content_hash": "62365a8080fdf78ad2c0ebaf5747b6c4b8112083d33e67e3d4598a48f780638b"
@@ -163,7 +160,7 @@
     "decision.notion_design_language": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/ui/UiSnapshotTest.kt": {
-          "content_hash": "afb65d99b7f6411c32c344a5f625c90043e030c38ea379c74bdce7b90dba0050"
+          "content_hash": "f4f053d746c3ade3b9e4d5cb11a34510221fe8276bc80b3596c040fdb24c5831"
         }
       }
     }

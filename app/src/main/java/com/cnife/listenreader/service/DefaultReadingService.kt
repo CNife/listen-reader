@@ -19,7 +19,6 @@ import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentationSource
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
@@ -132,7 +131,6 @@ class DefaultReadingService(
 
     private var stepFunStoreJob: Job? = null
     private var qwenStoreJob: Job? = null
-    private var selfStoreJob: Job? = null
     private var llmConfigSaveJob: Job? = null
 
     private var updateCheckJob: Job? = null
@@ -155,8 +153,6 @@ class DefaultReadingService(
                         llmModel = appSettings.llmModel,
                         stepFunKeyConfigured = appSettings.stepFunKeyConfigured,
                         qwenKeyConfigured = appSettings.qwenKeyConfigured,
-                        selfEndpoint = appSettings.selfEndpoint,
-                        selfKeyConfigured = appSettings.selfKeyConfigured,
                         llmKeyConfigured = appSettings.llmKeyConfigured,
                         update = updateStateFor(appSettings, it.update.check),
                     )
@@ -1148,42 +1144,10 @@ class DefaultReadingService(
         }
     }
 
-    override fun saveSelfConfig(endpoint: String, key: String) {
-        val normalizedEndpoint = endpoint.trim().trimEnd('/')
-        val typedKey = key.trim()
-        val previousKeyConfigured = _settings.value.selfKeyConfigured
-        _settings.update {
-            it.copy(
-                selfEndpoint = normalizedEndpoint.ifBlank { SelfDefaults.BASE_URL },
-                selfKeyConfigured = typedKey.isNotEmpty() || it.selfKeyConfigured,
-                ttsMessage = "已保存自建服务配置",
-                error = null,
-            )
-        }
-        selfStoreJob = scope.launch {
-            try {
-                val existingKey = settingsStore.selfKey()
-                val keyToStore = if (typedKey.isNotEmpty()) typedKey else existingKey
-                settingsStore.setSelfConfig(normalizedEndpoint, keyToStore)
-            } catch (c: CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                _settings.update {
-                    it.copy(
-                        selfKeyConfigured = previousKeyConfigured,
-                        ttsMessage = null,
-                        error = UiError("无法保存自建服务配置，请重试", ErrorKind.UNKNOWN, retryable = true),
-                    )
-                }
-            }
-        }
-    }
-
     override fun clearTtsCredential(vendor: TtsVendor) {
         when (vendor) {
             TtsVendor.STEPFUN -> clearStepFunKey()
             TtsVendor.QWEN -> clearQwenKey()
-            TtsVendor.SELF -> clearSelfKey()
         }
     }
 
@@ -1235,34 +1199,6 @@ class DefaultReadingService(
                         qwenKeyConfigured = previousConfigured,
                         ttsMessage = null,
                         error = UiError("无法清除千问 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun clearSelfKey() {
-        selfStoreJob?.cancel()
-        val endpoint = _settings.value.selfEndpoint
-        val previousKeyConfigured = _settings.value.selfKeyConfigured
-        _settings.update {
-            it.copy(
-                selfKeyConfigured = false,
-                ttsMessage = "已清除自建服务 Key",
-                error = null,
-            )
-        }
-        selfStoreJob = scope.launch {
-            try {
-                settingsStore.setSelfConfig(endpoint, null)
-            } catch (c: CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                _settings.update {
-                    it.copy(
-                        selfKeyConfigured = previousKeyConfigured,
-                        ttsMessage = null,
-                        error = UiError("无法清除自建服务 Key，请重试", ErrorKind.UNKNOWN, retryable = true),
                     )
                 }
             }
@@ -1403,27 +1339,6 @@ class DefaultReadingService(
                 throw c
             } catch (t: Throwable) {
                 _settings.update { it.copy(qwenTest = TestState.Failure("连接测试失败，请稍后重试")) }
-            }
-        }
-    }
-
-    override fun testSelf() {
-        _settings.update { it.copy(selfTest = TestState.Running, error = null) }
-        scope.launch {
-            selfStoreJob?.join()
-            try {
-                val voice = Voices.normalizeForModel(TtsModels.SELF, _settings.value.voice)
-                val result = speechSynthesizer.testConnection(TtsModels.SELF, voice)
-                _settings.update {
-                    it.copy(
-                        selfTest = if (result.ok) TestState.Success(result.message)
-                        else TestState.Failure(result.message),
-                    )
-                }
-            } catch (c: CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                _settings.update { it.copy(selfTest = TestState.Failure("连接测试失败，请稍后重试")) }
             }
         }
     }
@@ -1850,7 +1765,6 @@ class DefaultReadingService(
 
     private fun isKeyConfiguredFor(model: String): Boolean = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> _settings.value.qwenKeyConfigured
-        TtsVendor.SELF -> _settings.value.selfEndpoint.isNotBlank()
         TtsVendor.STEPFUN -> _settings.value.stepFunKeyConfigured
     }
 

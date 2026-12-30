@@ -25,7 +25,6 @@ import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.model.SegmentationSource
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
@@ -323,6 +322,24 @@ class UiSnapshotTest {
     }
 
     @Test
+    fun snapshot_settingsQwenSelected() {
+        render(
+            FakeReadingService(
+                initialSettings = SettingsState(
+                    ttsModel = TtsModels.QWEN_FLASH,
+                    voice = Voices.LONGANHUAN,
+                    qwenKeyConfigured = true,
+                    prefetchCount = 6,
+                    llmKeyConfigured = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.waitForIdle()
+        captureSnapshot("settings-qwen")
+    }
+
+    @Test
     fun snapshot_libraryUpdateNotice() {
         render(
             FakeReadingService(
@@ -439,44 +456,6 @@ class UiSnapshotTest {
             ),
         )
         captureSnapshot("library-font-scale-2x")
-    }
-
-    @Test
-    fun snapshot_settingsSelfCard() {
-        render(
-            FakeReadingService(
-                initialSettings = SettingsState(
-                    ttsModel = TtsModels.SELF,
-                    voice = Voices.SERENA,
-                    stepFunKeyConfigured = true,
-                    selfEndpoint = "http://100.88.88.56:8090",
-                ),
-            ),
-        )
-        composeRule.onNodeWithContentDescription("设置").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("tts-save").performScrollTo()
-        composeRule.waitForIdle()
-        captureSnapshot("settings-self-card")
-    }
-
-    @Test
-    fun snapshot_settingsSelfKeyConfigured() {
-        render(
-            FakeReadingService(
-                initialSettings = SettingsState(
-                    ttsModel = TtsModels.SELF,
-                    voice = Voices.SERENA,
-                    selfEndpoint = SelfDefaults.BASE_URL,
-                    selfKeyConfigured = true,
-                ),
-            ),
-        )
-        composeRule.onNodeWithContentDescription("设置").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("tts-save").performScrollTo()
-        composeRule.waitForIdle()
-        captureSnapshot("settings-self-key")
     }
 
     @Test

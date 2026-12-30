@@ -17,7 +17,7 @@ ael.Requirement("llm_script_cleaning") {
 ael.Requirement("byok_tts_playback") {
     title = "Synthesize and play speech"
     statement = "Users configure their own TTS providers locally and play cached Segment audio continuously in the background through Media3."
-    description = "StepFun, Qwen, and self-hosted Qwen3-TTS are selectable vendors; voice selection normalizes to the target model, clip audio is cached per track and Segment, and background playback supports sleep timer, speed, and follow scrolling."
+    description = "StepFun and Qwen are selectable vendors; voice selection normalizes to the target model, clip audio is cached per track and Segment, and background playback supports sleep timer, speed, and follow scrolling."
 }
 
 ael.Requirement("update_notification") {
@@ -280,7 +280,7 @@ ael.Component("script_cleaning") {
 ael.Component("tts_synthesis") {
     runtime = "in_process_service"
     title = "TTS synthesis vendors"
-    statement = "Routes synthesis by vendor model to StepFun, Qwen, or self-hosted implementations with atomic file writes and retries."
+    statement = "Routes synthesis by vendor model to StepFun or Qwen implementations with atomic file writes and retries."
     uses = [
         ael.Use(ref.component("tts_providers")) { purpose = "Calls vendor TTS HTTP APIs for synthesis and connection tests." }
     ]
@@ -365,7 +365,7 @@ ael.Component("llm_provider") {
 ael.Component("tts_providers") {
     external = True
     title = "External TTS providers"
-    statement = "StepFun, Qwen, and self-hosted Qwen3-TTS HTTP services configured by the user for speech synthesis."
+    statement = "StepFun and Qwen HTTP services configured by the user for speech synthesis."
 }
 
 ael.Component("github_releases") {
@@ -470,7 +470,7 @@ ael.Operation(ref.component("reading_service"), "switch_voice_or_model") {
 
 ael.Operation(ref.component("reading_service"), "manage_credentials") {
     title = "Manage provider credentials"
-    statement = "Saves, clears, and tests StepFun, Qwen, self-hosted, and LLM credentials while keeping stored keys write-only."
+    statement = "Saves, clears, and tests StepFun, Qwen, and LLM credentials while keeping stored keys write-only."
     calls = [ref.component("local_storage").operation("persist_settings")]
     writes = [ref.component("reading_service").state("ui_states")]
     preserves = [ref.invariant("secrets_encrypted_and_unlogged")]
@@ -839,10 +839,9 @@ impl.Bind(ref.component("script_cleaning")) {
 
 impl.Bind(ref.component("tts_synthesis")) {
     code = [
-        impl.file("app/src/main/java/com/cnife/listenreader/tts/RoutingSpeechSynthesizer.kt", purpose = "Routes models to StepFun, Qwen, or self-hosted synthesizers."),
+        impl.file("app/src/main/java/com/cnife/listenreader/tts/RoutingSpeechSynthesizer.kt", purpose = "Routes models to StepFun or Qwen synthesizers."),
         impl.file("app/src/main/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizer.kt", purpose = "StepFun non-streaming synthesis with retry and atomic rename."),
         impl.file("app/src/main/java/com/cnife/listenreader/tts/QwenSpeechSynthesizer.kt", purpose = "Qwen synthesis decoding base64 or downloading URL audio."),
-        impl.file("app/src/main/java/com/cnife/listenreader/tts/SelfHostedSpeechSynthesizer.kt", purpose = "Self-hosted Qwen3-TTS synthesis through the configured endpoint."),
         impl.file("app/src/main/java/com/cnife/listenreader/tts/SpeechException.kt", purpose = "Speech synthesis error model carrying retryability."),
     ]
 }
@@ -976,7 +975,6 @@ impl.Bind(ref.requirement("byok_tts_playback")) {
         impl.file("app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt", purpose = "Playback flow and segment failure handling."),
         impl.file("app/src/test/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizerTest.kt", purpose = "StepFun synthesis atomic writes and retries."),
         impl.file("app/src/test/java/com/cnife/listenreader/tts/QwenSpeechSynthesizerTest.kt", purpose = "Qwen synthesis decoding and routing."),
-        impl.file("app/src/test/java/com/cnife/listenreader/tts/SelfHostedSpeechSynthesizerTest.kt", purpose = "Self-hosted synthesis request contract."),
     ]
 }
 

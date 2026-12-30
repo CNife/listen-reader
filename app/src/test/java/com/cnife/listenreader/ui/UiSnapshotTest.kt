@@ -27,6 +27,7 @@ import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.model.SegmentationSource
 import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.ThemeMode
+import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.service.CaptureMode
 import com.cnife.listenreader.service.CaptureState
 import com.cnife.listenreader.service.LibraryState
@@ -318,6 +319,24 @@ class UiSnapshotTest {
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
         captureSnapshot("settings-missing-key")
+    }
+
+    @Test
+    fun snapshot_settingsQwenSelected() {
+        render(
+            FakeReadingService(
+                initialSettings = SettingsState(
+                    ttsModel = TtsModels.QWEN_FLASH,
+                    voice = Voices.LONGANHUAN,
+                    qwenKeyConfigured = true,
+                    prefetchCount = 6,
+                    llmKeyConfigured = true,
+                ),
+            ),
+        )
+        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.waitForIdle()
+        captureSnapshot("settings-qwen")
     }
 
     @Test

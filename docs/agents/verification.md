@@ -37,6 +37,7 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `settings-missing-key.png` | 设置页缺少 Key 的告警形态（服务卡内的提示条与禁用保存） |
 | `settings-font-scale-2x.png` | 设置页在 2.0× 字体缩放下的服务选择、凭据表单与播放偏好 |
 | `settings-update.png` | 设置页维护卡（存储清理、自动检查开关、远端版本信息与检查结果） |
+| `settings-qwen.png` | 设置页千问选中态（服务摘要、凭据表单与音色） |
 | `player-font-scale-2x.png` | 播放页在 2.0× 字体缩放下的 dock 与正文 |
 | `voice-font-scale-2x.png` | 音色弹层在 2.0× 字体缩放下的单选行与完成按钮 |
 

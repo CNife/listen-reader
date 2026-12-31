@@ -1,6 +1,7 @@
 package com.cnife.listenreader.l2
 
 import com.cnife.listenreader.core.RuleSegmenter
+import com.cnife.listenreader.core.TextTitles
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.service.ports.CleanResult
@@ -38,6 +39,27 @@ class LlmScriptCleaner(
     }
 
     override fun isConfigured(): Boolean = cachedConfig != null
+
+    override suspend fun generateTitle(body: String): String? {
+        val config = currentConfig() ?: return null
+        val context = if (body.codePointCount(0, body.length) <= 4_000) {
+            body
+        } else {
+            body.substring(0, body.offsetByCodePoints(0, 3_000)) +
+                body.substring(body.offsetByCodePoints(body.length, -1_000))
+        }
+        val result = client.complete(
+            config,
+            listOf(
+                ChatMessage("system", "根据正文生成一个准确简洁的标题，最多 50 字。只输出单行标题，不加引号、前缀或解释。"),
+                ChatMessage("user", context),
+            ),
+            maxTokens = 2_048,
+        )
+        val title = (result as? ChatCompletion.Success)?.content?.trim() ?: return null
+        if ('\n' in title || '\r' in title) return null
+        return TextTitles.limit(title)
+    }
 
     override suspend fun clean(title: String, markdown: String): CleanResult {
         val config = currentConfig()

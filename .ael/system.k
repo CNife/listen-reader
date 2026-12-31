@@ -934,7 +934,7 @@ impl.Bind(ref.invariant("stale_async_results_discarded")) {
 impl.Bind(ref.invariant("cached_audio_plays_offline")) {
     verified_by = [
         impl.file("app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt", purpose = "Cached clip playback and synthesis failure isolation."),
-        impl.file("app/src/test/java/com/cnife/listenreader/data/library/RoomLibraryStoreTest.kt", purpose = "hasCachedAudio requires every segment of the active track to be ready."),
+        impl.file("app/src/test/java/com/cnife/listenreader/data/library/RoomLibraryStoreTest.kt", purpose = "Library duration includes only ready clips on the active track."),
     ]
 }
 

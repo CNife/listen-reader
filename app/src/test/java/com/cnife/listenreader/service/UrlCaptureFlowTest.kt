@@ -300,7 +300,7 @@ class UrlCaptureFlowTest {
         harness.service.handleShareIntent("只是普通文本，没有链接。")
         advanceUntilIdle()
         assertEquals(CaptureMode.TEXT, harness.service.capture.value.mode)
-        assertEquals("粘贴文本", harness.service.capture.value.preview!!.title)
+        assertEquals("只是普通文本，没有链接", harness.service.capture.value.preview!!.title)
         assertEquals("只是普通文本，没有链接。", harness.service.capture.value.preview!!.body)
 
         harness.scope.cancel()

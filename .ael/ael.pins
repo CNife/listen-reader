@@ -3,7 +3,7 @@
     "requirement.byok_tts_playback": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
         },
         "app/src/test/java/com/cnife/listenreader/tts/MiliSpeechSynthesizerTest.kt": {
           "content_hash": "4e573ffd062643482f7ff04635b4d587173c7bb1ccd2b81b6f4b791b7ca19649"
@@ -29,7 +29,7 @@
     "requirement.llm_script_cleaning": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/l2/LlmScriptCleanerTest.kt": {
-          "content_hash": "506a2e3c61ae0aeb497f60c10e92955ce28be5c2cbfcdd97bd2fbe2579547579"
+          "content_hash": "844b3210865a9f9b2e066837f5c5890aeefe1f3c46287d26998af9a58a478a6b"
         },
         "app/src/test/java/com/cnife/listenreader/service/L2FlowTest.kt": {
           "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
@@ -39,13 +39,13 @@
     "requirement.local_capture_library": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/service/FileCaptureFlowTest.kt": {
-          "content_hash": "f8c55a336989960b27d605f8832547cd8ccb064f16538a13103971f4d3e5f1ab"
+          "content_hash": "05e3f52241bde6abd364669b156c92de417241456e2cd201eb9684fd42c3b6e5"
         },
         "app/src/test/java/com/cnife/listenreader/service/TextCaptureFlowTest.kt": {
-          "content_hash": "a6cdfa03cff7a9a1840b3f931c8f70b1e6a2e60f4fa018899c850fd68ac3387a"
+          "content_hash": "31372b1505b289727b06f0b006d4710185a9a91e361139b27e8a515c268ea4b2"
         },
         "app/src/test/java/com/cnife/listenreader/service/UrlCaptureFlowTest.kt": {
-          "content_hash": "79bb5aea8c3e6eb7a9c4f5cffb627cddaeadb672c5ec6115c4bf7cfead703ec6"
+          "content_hash": "e1597506f773b8d22aa71c119b0449357fc67363cd900b62217ab0a7420f72ce"
         }
       }
     },
@@ -76,10 +76,10 @@
     "invariant.cached_audio_plays_offline": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/data/library/RoomLibraryStoreTest.kt": {
-          "content_hash": "ab903d8a6637b5dea117a9c35f0637958adb817c22cd28fdd0a456b97f8fc082"
+          "content_hash": "23f27c6cf1cfaddb65eddc49484928f8bab495d98065432ad8cbc29a36a264be"
         },
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
         }
       }
     },
@@ -89,7 +89,7 @@
           "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
         },
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
         }
       }
     },
@@ -123,10 +123,10 @@
     "invariant.segment_synthesis_isolation": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
+          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
         },
         "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
-          "content_hash": "fe60ea88554dda151acaccd304027ee41cbfa2f826093eb25910ef535418845e"
+          "content_hash": "a76b28d50361b783598e71436c52edb4d86bf101e652a30dc7e289231f8686d5"
         }
       }
     },
@@ -136,7 +136,7 @@
           "content_hash": "4e553e260b0513062e61445f97838ab9eed04e374bdaf413f6b9bd3bfd356c9f"
         },
         "app/src/test/java/com/cnife/listenreader/service/LibraryFlowTest.kt": {
-          "content_hash": "62365a8080fdf78ad2c0ebaf5747b6c4b8112083d33e67e3d4598a48f780638b"
+          "content_hash": "e78d1b0144417044cc8a33256126a68fefc9ab313af44ca8d1b70c612a3c7a13"
         }
       }
     },
@@ -146,10 +146,10 @@
           "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
         },
         "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
-          "content_hash": "fe60ea88554dda151acaccd304027ee41cbfa2f826093eb25910ef535418845e"
+          "content_hash": "a76b28d50361b783598e71436c52edb4d86bf101e652a30dc7e289231f8686d5"
         },
         "app/src/test/java/com/cnife/listenreader/service/UrlCaptureFlowTest.kt": {
-          "content_hash": "79bb5aea8c3e6eb7a9c4f5cffb627cddaeadb672c5ec6115c4bf7cfead703ec6"
+          "content_hash": "e1597506f773b8d22aa71c119b0449357fc67363cd900b62217ab0a7420f72ce"
         }
       }
     },
@@ -163,7 +163,7 @@
     "decision.notion_design_language": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/ui/UiSnapshotTest.kt": {
-          "content_hash": "e4b68bfd10217fdfd0fa63f3b3fff2b27b4d84844420aa7af819e7c51e8f1010"
+          "content_hash": "a9c4b5a9712cb4c6637a1a3d29dda4ec9b1e7c145bd9ee46d7b6e56095f7fb1f"
         }
       }
     }

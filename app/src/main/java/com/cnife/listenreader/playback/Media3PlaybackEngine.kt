@@ -49,18 +49,20 @@ class Media3PlaybackEngine(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            _state.value = PlaybackEngineState.Error("无法播放音频：${error.errorCodeName}")
+            val mediaId = controller?.currentMediaItem?.mediaId ?: return
+            _state.value = PlaybackEngineState.Error("无法播放音频：${error.errorCodeName}", mediaId)
         }
     }
 
-    override suspend fun prepare(file: File, startPositionMs: Long) {
+    override suspend fun prepare(file: File, startPositionMs: Long, mediaId: String) {
         _state.value = PlaybackEngineState.Preparing
         val player = controller()
         withContext(Dispatchers.Main.immediate) {
             player.setMediaItem(
                 MediaItem.Builder()
+                    .setMediaId(mediaId)
                     .setUri(Uri.fromFile(file))
-                    .setMimeType(MimeTypes.AUDIO_MPEG)
+                    .setMimeType(if (file.extension.equals("wav", true)) MimeTypes.AUDIO_WAV else MimeTypes.AUDIO_MPEG)
                     .build(),
             )
             player.prepare()

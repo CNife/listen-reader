@@ -1,6 +1,5 @@
 package com.cnife.listenreader.service
 
-import com.cnife.listenreader.model.AudioClip
 import com.cnife.listenreader.model.AudioTrack
 import com.cnife.listenreader.model.ClipStatus
 import com.cnife.listenreader.model.LibraryFilter
@@ -9,7 +8,6 @@ import com.cnife.listenreader.model.SourceKind
 import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.testing.FakeLibraryStore
-import com.cnife.listenreader.testing.testClip
 import com.cnife.listenreader.testing.testSegment
 import com.cnife.listenreader.testing.testReadingService
 import kotlinx.coroutines.CoroutineScope
@@ -53,19 +51,10 @@ class LibraryFlowTest {
         positionMs: Long = 0,
         lastOpenedAt: Long = 0,
         segmentCount: Int = 3,
-        clips: List<AudioClip> = emptyList(),
-        cachedAll: Boolean = false,
     ) {
         val trackId = "$id-track"
         val segments = (0 until segmentCount).map { index ->
             testSegment(id, index, "第 ${index + 1} 句要朗读的文字。")
-        }
-        val readyClips = if (cachedAll) {
-            segments.mapIndexed { index, _ ->
-                testClip(trackId, index, java.io.File("build/tmp/audio/$id/$trackId/$index.mp3"))
-            }
-        } else {
-            clips
         }
         store.addResource(
             resource = Resource(
@@ -85,7 +74,6 @@ class LibraryFlowTest {
             ),
             segments = segments,
             tracks = listOf(AudioTrack(trackId, id, TtsModels.MINI, Voices.WENROU, 1L)),
-            clips = readyClips,
         )
     }
 
@@ -141,11 +129,11 @@ class LibraryFlowTest {
     }
 
     @Test
-    fun `filter narrows to web text and cached resources`() = runTest {
+    fun `filter narrows to web pasted text and imported files`() = runTest {
         val store = FakeLibraryStore()
         addResource(store, "web", kind = SourceKind.URL, url = "https://example.com/a")
         addResource(store, "text")
-        addResource(store, "cached", cachedAll = true)
+        addResource(store, "file", kind = SourceKind.FILE)
         val h = harness(store)
         advanceUntilIdle()
 
@@ -155,15 +143,15 @@ class LibraryFlowTest {
 
         h.service.setLibraryFilter(LibraryFilter.TEXT)
         advanceUntilIdle()
-        assertEquals(listOf("text", "cached"), h.service.library.value.items.map { it.id })
+        assertEquals(listOf("text"), h.service.library.value.items.map { it.id })
 
-        h.service.setLibraryFilter(LibraryFilter.CACHED)
+        h.service.setLibraryFilter(LibraryFilter.FILE)
         advanceUntilIdle()
-        assertEquals(listOf("cached"), h.service.library.value.items.map { it.id })
+        assertEquals(listOf("file"), h.service.library.value.items.map { it.id })
 
         h.service.setLibraryFilter(LibraryFilter.ALL)
         advanceUntilIdle()
-        assertEquals(listOf("web", "text", "cached"), h.service.library.value.items.map { it.id })
+        assertEquals(listOf("web", "text", "file"), h.service.library.value.items.map { it.id })
         h.scope.cancel()
     }
 

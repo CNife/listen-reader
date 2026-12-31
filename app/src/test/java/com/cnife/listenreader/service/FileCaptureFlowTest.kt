@@ -53,7 +53,7 @@ class FileCaptureFlowTest {
         assertEquals("文件标题", preview.title)
         assertEquals(SourceKind.FILE, preview.sourceKind)
         assertEquals("文件", preview.sourceLabel)
-        assertFalse(preview.titleFromFileName)
+        assertTrue(preview.speakTitle)
         assertFalse(preview.body.contains("原始标题"))
         assertFalse(preview.body.contains("文件标题"))
         assertTrue(preview.body.contains("加粗 的正文段落。"))
@@ -87,7 +87,7 @@ class FileCaptureFlowTest {
 
         val preview = service.capture.value.preview!!
         assertEquals("我的笔记", preview.title)
-        assertTrue(preview.titleFromFileName)
+        assertFalse(preview.speakTitle)
         assertTrue(preview.segmentDrafts.none { it.text == "我的笔记" })
         assertEquals("第一句足够长的内容。", preview.segmentDrafts.first().text)
 
@@ -111,7 +111,7 @@ class FileCaptureFlowTest {
 
         val preview = service.capture.value.preview!!
         assertEquals("我的标题", preview.title)
-        assertFalse(preview.titleFromFileName)
+        assertTrue(preview.speakTitle)
         assertEquals("第一段足够长的正文内容。", preview.body)
         assertEquals(1, preview.segmentDrafts.count { it.text == "我的标题" })
         assertEquals("第一段足够长的正文内容。", preview.segmentDrafts[1].text)
@@ -131,7 +131,7 @@ class FileCaptureFlowTest {
     }
 
     @Test
-    fun `text filter includes pasted text and file resources`() = runBlocking {
+    fun `text filter excludes imported files`() = runBlocking {
         val store = FakeLibraryStore()
         store.addResource(resource("file", SourceKind.FILE))
         store.addResource(resource("text", SourceKind.TEXT))
@@ -141,7 +141,7 @@ class FileCaptureFlowTest {
 
         service.setLibraryFilter(LibraryFilter.TEXT)
 
-        assertEquals(setOf("file", "text"), service.library.value.items.map { it.id }.toSet())
+        assertEquals(setOf("text"), service.library.value.items.map { it.id }.toSet())
     }
 
     private fun newService(

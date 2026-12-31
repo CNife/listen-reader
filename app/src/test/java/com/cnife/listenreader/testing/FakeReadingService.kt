@@ -3,6 +3,7 @@ package com.cnife.listenreader.testing
 import android.content.Context
 import android.view.View
 import com.cnife.listenreader.capture.ShareText
+import com.cnife.listenreader.core.TextTitles
 import com.cnife.listenreader.core.RuleSegmenter
 import com.cnife.listenreader.model.L2Status
 import com.cnife.listenreader.model.LlmDefaults
@@ -140,14 +141,7 @@ class FakeReadingService(
                     item.title.contains(needle, ignoreCase = true) ||
                     item.sourceLabel.contains(needle, ignoreCase = true)
             }
-            .filter { item ->
-                when (filter) {
-                    LibraryFilter.ALL -> true
-                    LibraryFilter.WEB -> item.sourceKind == SourceKind.URL
-                    LibraryFilter.TEXT -> item.sourceKind == SourceKind.TEXT || item.sourceKind == SourceKind.FILE
-                    LibraryFilter.CACHED -> item.hasCachedAudio
-                }
-            }
+            .filter(filter::matches)
             .sortedByDescending { it.createdAt }
     }
 
@@ -173,7 +167,8 @@ class FakeReadingService(
             )
             return
         }
-        val (title, body) = splitTitle(normalized)
+        val (heading, body) = TextTitles.split(normalized)
+        val title = heading ?: TextTitles.firstSentence(body)
         _capture.value = CaptureState(
             mode = CaptureMode.TEXT,
             url = text,
@@ -184,7 +179,7 @@ class FakeReadingService(
                 confidence = 1.0,
                 needsExpand = false,
             ),
-            preview = newPreview(title, body),
+            preview = newPreview(title, body, speakTitle = heading != null),
             sessionId = _capture.value.sessionId + 1,
             previewRevision = _capture.value.previewRevision + 1,
         )
@@ -194,9 +189,8 @@ class FakeReadingService(
         lastFileUri = uri
         val text = fileContent?.trim().orEmpty()
         if (text.isEmpty()) return
-        val (title, body) = splitTitle(text)
-        val fromFileName = title == "粘贴文本"
-        val resolvedTitle = if (fromFileName) fileName.substringBeforeLast('.').ifBlank { "文件" } else title
+        val (title, body) = TextTitles.split(text)
+        val resolvedTitle = title ?: fileName.substringBeforeLast('.').ifBlank { "文件" }
         _capture.value = CaptureState(
             mode = CaptureMode.TEXT,
             extraction = ExtractionInfo(
@@ -208,11 +202,11 @@ class FakeReadingService(
             ),
             preview = newPreview(
                 title = resolvedTitle,
-                body = if (fromFileName) text else body,
+                body = body,
                 sourceKind = SourceKind.FILE,
                 sourceLabel = "文件",
                 extractor = "文件导入",
-                titleFromFileName = fromFileName,
+                speakTitle = title != null,
             ),
             sessionId = _capture.value.sessionId + 1,
             previewRevision = _capture.value.previewRevision + 1,
@@ -302,7 +296,6 @@ class FakeReadingService(
             sourceLabel = preview.sourceLabel,
             segmentCount = preview.segmentDrafts.size,
             durationMs = 0,
-            hasCachedAudio = false,
             currentSegmentIndex = 0,
             currentPositionMs = 0,
             lastOpenedAt = 0,
@@ -322,28 +315,20 @@ class FakeReadingService(
         sourceKind: SourceKind = SourceKind.TEXT,
         sourceLabel: String = "粘贴文本",
         extractor: String = "文本输入",
-        titleFromFileName: Boolean = false,
+        speakTitle: Boolean = true,
     ) = PreviewState(
         title = title,
         body = body,
         charCount = body.length,
-        segmentDrafts = RuleSegmenter.segment(if (titleFromFileName) "" else title, body),
+        segmentDrafts = RuleSegmenter.segment(if (speakTitle) title else "", body),
         segmentation = SegmentationSource.RULE,
         l2Status = L2Status.NOT_RUN,
         sourceKind = sourceKind,
         sourceLabel = sourceLabel,
         extractor = extractor,
         score = 1.0,
-        titleFromFileName = titleFromFileName,
+        speakTitle = speakTitle,
     )
-
-    private fun splitTitle(text: String): Pair<String, String> {
-        val lines = text.lines()
-        val first = lines.firstOrNull { it.isNotBlank() }?.trim() ?: return "粘贴文本" to text
-        val rest = lines.drop(lines.indexOfFirst { it.isNotBlank() } + 1).joinToString("\n").trim()
-        val titleLike = first.length <= 80 && first.last() !in charArrayOf('。', '！', '？', '!', '?', '；', ';', '…')
-        return if (titleLike && rest.isNotEmpty()) first to rest else "粘贴文本" to text
-    }
 
     override fun discardCapture() {
         _capture.value = CaptureState()

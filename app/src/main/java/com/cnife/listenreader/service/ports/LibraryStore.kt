@@ -22,6 +22,7 @@ interface LibraryStore {
         html: String?,
         segments: List<SegmentDraft> = emptyList(),
     ): String
+    suspend fun updateTitle(resourceId: String, title: String)
     suspend fun updateProgress(resourceId: String, segmentIndex: Int, positionMs: Long)
     suspend fun markOpened(resourceId: String, at: Long)
     suspend fun setActiveTrack(resourceId: String, trackId: String?)

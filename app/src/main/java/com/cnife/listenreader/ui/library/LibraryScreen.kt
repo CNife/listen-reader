@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -402,6 +403,8 @@ private fun LibraryRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleSmall,
                 color = Ink,
             )
@@ -482,5 +485,5 @@ private val FILTER_LABELS = listOf(
     LibraryFilter.ALL.name to "全部",
     LibraryFilter.WEB.name to "网页",
     LibraryFilter.TEXT.name to "文本",
-    LibraryFilter.CACHED.name to "已缓存",
+    LibraryFilter.FILE.name to "文件",
 )

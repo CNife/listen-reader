@@ -125,6 +125,35 @@ class TextCaptureFlowTest {
     }
 
     @Test
+    fun `a lone Markdown heading preserves the source and is spoken once`() = runBlocking {
+        val settings = FakeSettingsStore()
+        val store = newStore(settings)
+        val scope = newScope()
+        val service = newService(store, settings, scope)
+        service.beginTextCapture("# 独立标题")
+        val id = service.saveCapture()!!
+        awaitState { service.capture.value.savedResourceId == id }
+        assertEquals("# 独立标题", store.snapshotFile(id).readText())
+        assertEquals("独立标题", store.getSegments(id).single().text)
+        scope.cancel()
+    }
+
+    @Test
+    fun `clearing the body never restores removed text to the snapshot`() = runBlocking {
+        val settings = FakeSettingsStore()
+        val store = newStore(settings)
+        val scope = newScope()
+        val service = newService(store, settings, scope)
+        service.beginTextCapture("保留标题\n不再保存的原文。")
+        service.updatePreviewBody("")
+        val id = service.saveCapture()!!
+        awaitState { service.capture.value.savedResourceId == id }
+        assertEquals("保留标题", store.snapshotFile(id).readText())
+        assertEquals("保留标题", store.getSegments(id).single().text)
+        scope.cancel()
+    }
+
+    @Test
     fun `title-less pasted text is spoken without the paste placeholder`() = runBlocking {
         val settings = FakeSettingsStore()
         val store = newStore(settings)
@@ -135,18 +164,56 @@ class TextCaptureFlowTest {
         service.beginTextCapture("第一句是足够长的句子内容。\n\n第二句也是足够长的句子内容。")
 
         val preview = service.capture.value.preview!!
-        assertEquals("粘贴文本", preview.title)
+        assertEquals("第一句是足够长的句子内容", preview.title)
+        assertFalse(preview.speakTitle)
         assertTrue(preview.segmentDrafts.none { it.text == "粘贴文本" })
         assertEquals("第一句是足够长的句子内容。", preview.segmentDrafts.first().text)
 
         val id = service.saveCapture()!!
         awaitState { service.capture.value.savedResourceId == id }
 
-        assertEquals("粘贴文本", store.getResource(id)!!.title)
+        assertEquals(preview.title, store.getResource(id)!!.title)
         val saved = store.getSegments(id)
         assertTrue(saved.none { it.text == "粘贴文本" })
         assertEquals("第一句是足够长的句子内容。", saved.first().text)
 
+        scope.cancel()
+    }
+
+    @Test
+    fun `explicit headings are spoken once and fallback titles leave the body intact`() = runBlocking {
+        val settings = FakeSettingsStore()
+        val scope = newScope()
+        val service = newService(newStore(settings), settings, scope)
+        val body = "第一段正文足够长，保留完整内容。"
+        for (title in listOf("这是标题吗？", "听！", "题".repeat(50), "# 标题。")) {
+            service.beginTextCapture("$title\n$body")
+            val preview = service.capture.value.preview!!
+            assertEquals(title.removePrefix("# "), preview.title)
+            assertTrue(preview.speakTitle)
+            assertEquals(body, preview.body)
+            assertEquals(listOf(preview.title, body), preview.segmentDrafts.map { it.text })
+        }
+        for (end in "。！？!?；;\n") {
+            val text = "> - 首句$end$body"
+            service.beginTextCapture(text)
+            val preview = service.capture.value.preview!!
+            if (end == '\n') {
+                assertTrue(preview.speakTitle)
+            } else {
+                assertEquals("首句", preview.title)
+                assertEquals(text, preview.body)
+                assertFalse(preview.speakTitle)
+            }
+        }
+        for (first in listOf("短句。", "短句；", "短句;", "短句…", "题".repeat(51))) {
+            val text = "$first\n$body"
+            service.beginTextCapture(text)
+            val preview = service.capture.value.preview!!
+            assertFalse(preview.speakTitle)
+            assertEquals(first.trimEnd('。', '；', ';').take(50), preview.title)
+            assertEquals(text, preview.body)
+        }
         scope.cancel()
     }
 

@@ -292,6 +292,60 @@ class TtsLifecycleTest {
     }
 
     @Test
+    fun `selecting a failed prefetch explicitly retries playback at that segment`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 3)
+        val synth = FakeSpeechSynthesizer().apply {
+            failureFor = { if (it == segmentText(1)) SpeechException(ErrorKind.NETWORK, "断网") else null }
+        }
+        val h = harness(
+            store = store,
+            synth = synth,
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, stepFunKeyConfigured = true, prefetchCount = 1),
+        )
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        assertEquals(ClipStatus.ERROR, h.service.player.value.segments[1].status)
+        synth.failureFor = null
+        h.service.seekToSegment(1)
+        advanceUntilIdle()
+        assertEquals(1, h.service.player.value.currentIndex)
+        assertEquals(ClipStatus.READY, h.service.player.value.segments[1].status)
+        assertTrue(h.service.player.value.isPlaying)
+        assertEquals(2, synth.calls.count { it.text == segmentText(1) })
+    }
+
+    @Test
+    fun `foreground waiting for a failing prefetch skips without requesting it again`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 3)
+        val synth = FakeSpeechSynthesizer().apply {
+            synthDelayMs = 100
+            failureFor = { if (it == segmentText(1)) SpeechException(ErrorKind.SERVER, "失败") else null }
+        }
+        val h = harness(
+            store = store,
+            synth = synth,
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, stepFunKeyConfigured = true, prefetchCount = 1),
+        )
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceTimeBy(101)
+        assertEquals(ClipStatus.SYNTHESIZING, h.service.player.value.segments[1].status)
+        h.engine.emit(PlaybackEngineState.Ended(1_200))
+        runCurrent()
+        assertEquals(1, h.service.player.value.currentIndex)
+        advanceUntilIdle()
+        assertEquals(1, synth.calls.count { it.text == segmentText(1) })
+        assertEquals(ClipStatus.ERROR, h.service.player.value.segments[1].status)
+        assertEquals(2, h.service.player.value.currentIndex)
+        assertTrue(h.service.player.value.isPlaying)
+    }
+
+    @Test
     fun `switching voice creates a new track and resumes position and playback`() = runTest {
         val store = newStore()
         val cachedFile = readyClipFile(store, RESOURCE_ID, TRACK_ID, 1)
@@ -494,6 +548,8 @@ class TtsLifecycleTest {
         assertTrue(player.error?.message.orEmpty().contains("需要联网合成"))
         assertFalse(player.isPlaying)
         assertEquals(ClipStatus.ERROR, player.segments[0].status)
+        assertEquals(1, player.currentIndex)
+        assertEquals(ClipStatus.ERROR, player.segments[1].status)
         assertFalse(h.engine.events.contains("play"))
 
         h.service.retrySegment(0)

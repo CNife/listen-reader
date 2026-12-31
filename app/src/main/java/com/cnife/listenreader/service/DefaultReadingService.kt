@@ -7,6 +7,7 @@ import com.cnife.listenreader.capture.ShareText
 import com.cnife.listenreader.core.AppVersion
 import com.cnife.listenreader.core.ErrorKind
 import com.cnife.listenreader.core.RuleSegmenter
+import com.cnife.listenreader.core.TextTitles
 import com.cnife.listenreader.core.UiError
 import com.cnife.listenreader.model.AudioClip
 import com.cnife.listenreader.model.AudioTrack
@@ -52,10 +53,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,6 +72,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.yield
 
 class DefaultReadingService(
     private val pageSession: PageSession,
@@ -103,7 +109,7 @@ class DefaultReadingService(
 
     private var captureEpoch = 0
 
-    private var currentResource: Resource? = null
+    private var generatedTitle: Deferred<String?>? = null
     private var currentSegments: List<Segment> = emptyList()
     private var currentClips: MutableMap<Int, AudioClip> = mutableMapOf()
     private var activeTrack: AudioTrack? = null
@@ -117,6 +123,8 @@ class DefaultReadingService(
     private var sleepTimerJob: Job? = null
 
     private var pendingEngineStart = false
+    private var preparedMediaId: String? = null
+    private val prefetchFailures = mutableMapOf<Int, UiError>()
 
     private val prefetchJobs = mutableMapOf<Int, Job>()
 
@@ -162,6 +170,13 @@ class DefaultReadingService(
         scope.launch {
             libraryStore.observeItems().collect { items ->
                 allItems = items
+                val playingId = _player.value.resourceId
+                if (playingId != null) {
+                    val item = items.firstOrNull { it.id == playingId }
+                    if (item != null && item.title != _player.value.title) {
+                        _player.update { it.copy(title = item.title) }
+                    }
+                }
                 lastOpenedId = readLastOpenedId()
                 publishLibrary(isLoading = false, error = null)
             }
@@ -311,18 +326,19 @@ class DefaultReadingService(
             )
             return
         }
-        val (title, body) = splitTextTitle(normalized)
+        val (heading, body) = TextTitles.split(normalized)
+        val title = heading ?: TextTitles.firstSentence(body)
         applyTextPreview(
             title = title,
             body = body,
             sourceKind = SourceKind.TEXT,
             sourceLabel = TEXT_SOURCE_LABEL,
             extractor = TEXT_EXTRACTOR,
-            titleFromFileName = false,
+            speakTitle = heading != null,
             url = text,
             sessionId = sessionId,
             epoch = captureEpoch,
-            drafts = RuleSegmenter.segment(speechTitle(title), body),
+            drafts = RuleSegmenter.segment(heading.orEmpty(), body),
         )
     }
 
@@ -378,7 +394,7 @@ class DefaultReadingService(
                 sourceKind = SourceKind.FILE,
                 sourceLabel = FILE_SOURCE_LABEL,
                 extractor = FILE_EXTRACTOR,
-                titleFromFileName = prepared.titleFromFileName,
+                speakTitle = prepared.speakTitle,
                 url = "",
                 sessionId = sessionId,
                 epoch = epoch,
@@ -397,20 +413,16 @@ class DefaultReadingService(
             return PreparedFilePreview(
                 title = heading,
                 body = body,
-                titleFromFileName = false,
-                drafts = RuleSegmenter.segment(speechTitle(heading), body),
+                speakTitle = true,
+                drafts = RuleSegmenter.segment(heading, body),
             )
         }
-        val (candidate, rest) = splitTextTitle(body)
-        val hasTextTitle = candidate != TEXT_SOURCE_LABEL
-        val title = if (hasTextTitle) candidate else fileNameTitle(name)
-        val previewBody = if (hasTextTitle) rest else body
-        val spokenTitle = if (hasTextTitle) speechTitle(title) else ""
+        val (headingText, previewBody) = TextTitles.split(body)
         return PreparedFilePreview(
-            title = title,
+            title = headingText ?: fileNameTitle(name),
             body = previewBody,
-            titleFromFileName = !hasTextTitle,
-            drafts = RuleSegmenter.segment(spokenTitle, previewBody),
+            speakTitle = headingText != null,
+            drafts = RuleSegmenter.segment(headingText.orEmpty(), previewBody),
         )
     }
 
@@ -420,14 +432,14 @@ class DefaultReadingService(
         sourceKind: SourceKind,
         sourceLabel: String,
         extractor: String,
-        titleFromFileName: Boolean,
+        speakTitle: Boolean,
         url: String,
         sessionId: Int,
         epoch: Int,
         drafts: List<SegmentDraft>,
     ) {
         if (epoch != captureEpoch) return
-        val spokenTitle = if (titleFromFileName) "" else speechTitle(title)
+        val spokenTitle = if (speakTitle) title else ""
         val configured = scriptCleaner.isConfigured()
         val revision = _capture.value.previewRevision + 1
         _capture.value = CaptureState(
@@ -453,12 +465,35 @@ class DefaultReadingService(
                 sourceLabel = sourceLabel,
                 extractor = extractor,
                 score = 1.0,
-                titleFromFileName = titleFromFileName,
+                speakTitle = speakTitle,
             ),
             sessionId = sessionId,
             previewRevision = revision,
         )
-        if (configured) startL2(captureEpoch, title, body, spokenTitle)
+        if (!configured) return
+        if (sourceKind == SourceKind.TEXT && !speakTitle) {
+            val request = scope.async {
+                try {
+                    scriptCleaner.generateTitle(body)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            generatedTitle = request
+            scope.launch {
+                val result = request.await() ?: return@launch
+                if (epoch != captureEpoch || generatedTitle !== request) return@launch
+                _capture.update { state ->
+                    state.copy(
+                        extraction = state.extraction?.copy(title = result),
+                        preview = state.preview?.copy(title = result),
+                    )
+                }
+            }
+        }
+        startL2(epoch, spokenTitle, body)
     }
 
     private fun normalizeText(text: String): String {
@@ -467,6 +502,8 @@ class DefaultReadingService(
     }
 
     private fun clearPendingExtraction() {
+        if (!_capture.value.isSaving) generatedTitle?.cancel()
+        generatedTitle = null
         pendingMarkdown = null
         pendingHtml = null
         pendingPageText = null
@@ -771,25 +808,34 @@ class DefaultReadingService(
             scheduleRuleDrafts()
             return
         }
-        startL2(captureEpoch, preview.title, preview.body, spokenTitle(preview))
+        startL2(captureEpoch, spokenTitle(preview), preview.body)
     }
 
     override fun updatePreviewTitle(title: String) {
+        generatedTitle?.cancel()
+        generatedTitle = null
         invalidateL2()
         _capture.update { state ->
             val preview = state.preview ?: return@update state
             state.copy(
-                preview = rebuildPreview(preview.copy(titleFromFileName = false), title = title),
+                preview = rebuildPreview(preview.copy(speakTitle = true), title = title),
             )
         }
         scheduleRuleDrafts()
     }
 
     override fun updatePreviewBody(body: String) {
+        generatedTitle?.cancel()
+        generatedTitle = null
         invalidateL2()
         _capture.update { state ->
             val preview = state.preview ?: return@update state
-            state.copy(preview = rebuildPreview(preview, body = body))
+            val title = if (preview.sourceKind == SourceKind.TEXT && !preview.speakTitle) {
+                TextTitles.firstSentence(body)
+            } else {
+                preview.title
+            }
+            state.copy(preview = rebuildPreview(preview, title = title, body = body))
         }
         scheduleRuleDrafts()
     }
@@ -817,8 +863,18 @@ class DefaultReadingService(
             }
         }
         val body = preview.body.trim()
+        val snapshotText = when (sourceKind) {
+            SourceKind.URL -> pendingMarkdown ?: body
+            SourceKind.TEXT -> body.ifEmpty {
+                val original = normalizeText(_capture.value.url)
+                if ('\n' !in original && original.isNotEmpty() && TextTitles.split(original).first == title) original else title
+            }
+            SourceKind.FILE -> body
+        }
+        val snapshotHtml = if (sourceKind == SourceKind.URL) pendingHtml else null
         val resourceId = UUID.randomUUID().toString()
         val epoch = captureEpoch
+        val request = generatedTitle
         _capture.update { it.copy(isSaving = true, error = null, savedResourceId = null) }
         scope.launch {
             try {
@@ -861,14 +917,22 @@ class DefaultReadingService(
                     createdAt = now,
                     lastOpenedAt = 0,
                 )
-                val snapshotText = if (sourceKind == SourceKind.URL) {
-                    pendingMarkdown ?: body
-                } else {
-                    body
-                }
-                val snapshotHtml = if (sourceKind == SourceKind.URL) pendingHtml else null
                 libraryStore.createResource(resource, snapshotText, snapshotHtml, drafts)
+                if (request != null) {
+                    scope.launch updateTitle@{
+                        val result = request.await() ?: return@updateTitle
+                        if (result == title) return@updateTitle
+                        try {
+                            libraryStore.updateTitle(resourceId, result)
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (_: Exception) {
+                            return@updateTitle
+                        }
+                    }
+                }
                 if (epoch == captureEpoch) {
+                    generatedTitle = null
                     _capture.update {
                         it.copy(isSaving = false, savedResourceId = resourceId)
                     }
@@ -1016,6 +1080,7 @@ class DefaultReadingService(
 
             cancelPrefetch()
             cancelPlaybackJob()
+            prefetchFailures.clear()
             trackEpoch++
             runCatching { libraryStore.setActiveTrack(resourceId, target.id) }
             activeTrack = target
@@ -1049,7 +1114,7 @@ class DefaultReadingService(
                 pendingEngineStart = true
                 runCatching {
                     playbackEngine.setSpeed(_player.value.speed)
-                    playbackEngine.prepare(File(cached), positionMs)
+                    prepareMedia(File(cached), positionMs)
                 }
                 if (wasPlaying) playbackEngine.play()
                 _player.update {
@@ -1069,13 +1134,16 @@ class DefaultReadingService(
         updateSegment(index) { it.copy(status = ClipStatus.PENDING) }
         val epoch = trackEpoch
         scope.launch {
-            val ready = synthLock(index).withLock {
+            val failure = synthLock(index).withLock {
+                prefetchFailures.remove(index)
                 synthesizeSegment(index, track, foreground = true, epoch = epoch)
             }
-            if (ready != null && epoch == trackEpoch &&
-                index == _player.value.currentIndex && wantPlaying
-            ) {
-                startEnginePlay(index, 0)
+            if (epoch != trackEpoch || index != _player.value.currentIndex) return@launch
+            if (failure != null) {
+                _player.update { it.copy(error = failure) }
+            } else {
+                _player.update { it.copy(error = null, skippedSegment = null) }
+                if (wantPlaying) startEnginePlay(index, 0)
             }
         }
     }
@@ -1096,9 +1164,10 @@ class DefaultReadingService(
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         cancelPlaybackJob()
+        prefetchFailures.clear()
+        trackEpoch++
         cancelPrefetch()
         playbackEngine.pause()
-        currentResource = null
         currentSegments = emptyList()
         currentClips = mutableMapOf()
         activeTrack = null
@@ -1608,56 +1677,77 @@ class DefaultReadingService(
         (t as? UpdateCheckException)?.message ?: "检查更新失败，请稍后重试"
 
     private fun startEnginePlay(index: Int, positionMs: Long, autoPlay: Boolean = true) {
-        playbackJob?.cancel()
+        cancelPlaybackJob()
         pendingEngineStart = true
-        playbackJob = scope.launch {
-            val ok = try {
-                performPlay(index, positionMs, autoPlay)
-            } catch (c: CancellationException) {
-                throw c
-            } catch (t: Throwable) {
-                _player.update {
-                    it.copy(error = UiError("播放失败，请稍后重试", ErrorKind.UNKNOWN, retryable = true))
-                }
-                false
-            }
-            if (!ok) {
-                wantPlaying = false
-                pendingEngineStart = false
-                _player.update { it.copy(isPlaying = false, isPreparing = false) }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            var target = index
+            var offset = positionMs
+            while (true) {
+                val failure = try {
+                    performPlay(target, offset, autoPlay)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Exception) {
+                    UiError("播放失败，请稍后重试", ErrorKind.UNKNOWN, retryable = true)
+                } ?: return@launch
+                currentCoroutineContext().ensureActive()
+                if (!advanceAfterFailure(target, failure)) return@launch
+                target++
+                offset = 0
+                yield()
+                if (!wantPlaying) return@launch
             }
         }
+        playbackJob = job
+        job.start()
     }
 
-    private suspend fun performPlay(index: Int, positionMs: Long, autoPlay: Boolean): Boolean {
-        endedHandledFor = null
-        val cachedFile = currentClips[index].takeIf { it.isReadyFile() }?.filePath
-        val trackModel = activeTrack?.model ?: _settings.value.ttsModel
-        if (cachedFile == null && !isKeyConfiguredFor(trackModel)) {
-            val vendorName = TtsModels.vendorOf(trackModel).displayName
+    private fun advanceAfterFailure(index: Int, failure: UiError): Boolean {
+        val state = _player.value
+        if (state.resourceId == null || state.currentIndex != index) return false
+        val configuration = failure.kind in CONFIGURATION_ERRORS
+        if (failure.kind != ErrorKind.NO_KEY && currentClips[index]?.status != ClipStatus.ERROR) {
+            markClipError(index, failure.message)
+        }
+        if (configuration || !wantPlaying || index >= state.segments.lastIndex) {
+            wantPlaying = false
+            pendingEngineStart = false
+            cancelPrefetch()
             _player.update {
-                it.copy(
-                    isPreparing = false,
-                    error = UiError(
-                        "尚未配置 $vendorName Key，请到设置填写后再播放",
-                        ErrorKind.NO_KEY,
-                    ),
-                )
+                it.copy(isPlaying = false, isPreparing = false, skippedSegment = null, error = failure)
             }
             return false
         }
-        val clip = if (cachedFile != null) {
-            currentClips[index]!!
-        } else {
-            ensureClip(index) ?: return false
+        pendingEngineStart = true
+        _player.update {
+            it.copy(currentIndex = index + 1, positionInSegmentMs = 0, skippedSegment = index, error = null)
         }
-        val file = clip.filePath?.let { File(it) }
-        if (file == null || !file.isFile) {
-            markClipError(index, "音频文件缺失，请重试朗读")
-            return false
+        persistProgress(index + 1, 0)
+        return true
+    }
+
+    private suspend fun performPlay(index: Int, positionMs: Long, autoPlay: Boolean): UiError? {
+        endedHandledFor = null
+        val track = activeTrack ?: return UiError("无法加载音轨，请重新打开资源", ErrorKind.UNKNOWN)
+        if (currentClips[index]?.status != ClipStatus.READY) {
+            if (!isKeyConfiguredFor(track.model)) {
+                val vendorName = TtsModels.vendorOf(track.model).displayName
+                return UiError("尚未配置 $vendorName Key，请到设置填写后再播放", ErrorKind.NO_KEY)
+            }
+            synthLock(index).withLock {
+                prefetchFailures.remove(index)?.let { return it }
+                if (currentClips[index]?.status != ClipStatus.READY) {
+                    synthesizeSegment(index, track, foreground = true)?.let { return it }
+                }
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        val file = currentClips[index]?.filePath?.let(::File)
+        if (file == null || !file.isFile || file.length() == 0L) {
+            return UiError("音频文件缺失或为空，请重试朗读", ErrorKind.UNKNOWN, retryable = true)
         }
         _player.update { it.copy(isPreparing = false) }
-        playbackEngine.prepare(file, positionMs)
+        prepareMedia(file, positionMs)
         playbackEngine.setSpeed(_player.value.speed)
         if (autoPlay && wantPlaying) {
             playbackEngine.play()
@@ -1667,21 +1757,7 @@ class DefaultReadingService(
             pendingEngineStart = false
             _player.update { it.copy(isPlaying = false) }
         }
-        return true
-    }
-
-    private suspend fun ensureClip(index: Int): AudioClip? {
-        val track = activeTrack ?: return null
-        val cached = currentClips[index]
-        if (cached.isReadyFile()) return cached
-        return synthLock(index).withLock {
-            val rechecked = currentClips[index]
-            if (rechecked.isReadyFile()) {
-                rechecked
-            } else {
-                synthesizeSegment(index, track, foreground = true)
-            }
-        }
+        return null
     }
 
     private fun synthLock(index: Int): Mutex = synthLocks.getOrPut(index) { Mutex() }
@@ -1691,7 +1767,7 @@ class DefaultReadingService(
         track: AudioTrack,
         foreground: Boolean,
         epoch: Int = trackEpoch,
-    ): AudioClip? {
+    ): UiError? {
         if (epoch != trackEpoch) return null
         val segment = currentSegments.firstOrNull { it.index == index } ?: return null
         val file = libraryStore.audioFile(track.resourceId, track.id, index, track.model)
@@ -1707,6 +1783,8 @@ class DefaultReadingService(
         if (epoch == trackEpoch) {
             currentClips[index] = pendingClip
             runCatching { libraryStore.upsertClip(pendingClip) }
+            currentCoroutineContext().ensureActive()
+            if (epoch != trackEpoch) return null
             updateSegment(index) { it.copy(status = ClipStatus.SYNTHESIZING, durationMs = 0) }
             refreshPreparing()
         }
@@ -1719,6 +1797,9 @@ class DefaultReadingService(
                 destination = file,
                 priority = if (foreground) TtsPriority.HIGH else TtsPriority.LOW,
             )
+            if (!file.isFile || file.length() == 0L) {
+                throw SpeechException(ErrorKind.UNKNOWN, "合成音频缺失或为空", retryable = true)
+            }
             val ready = pendingClip.copy(
                 filePath = file.absolutePath,
                 durationMs = durationMs,
@@ -1731,30 +1812,17 @@ class DefaultReadingService(
                 refreshTotalDuration()
                 refreshPreparing()
             }
-            ready
+            null
         } catch (c: CancellationException) {
             throw c
-        } catch (e: SpeechException) {
-            val message = if (e.kind == ErrorKind.NETWORK) OFFLINE_MESSAGE else e.message
-            if (epoch == trackEpoch) {
-                markClipError(index, message)
-                if (foreground) {
-                    _player.update { it.copy(error = UiError(message, e.kind, e.retryable)) }
-                }
+        } catch (e: Exception) {
+            val failure = when {
+                e !is SpeechException -> UiError("合成失败，请稍后重试", ErrorKind.UNKNOWN, retryable = true)
+                e.kind == ErrorKind.NETWORK -> UiError(OFFLINE_MESSAGE, e.kind, e.retryable)
+                else -> UiError(e.message, e.kind, e.retryable)
             }
-            null
-        } catch (t: Throwable) {
-            if (epoch == trackEpoch) {
-                markClipError(index, "合成失败，请重试朗读")
-                if (foreground) {
-                    _player.update {
-                        it.copy(
-                            error = UiError("合成失败，请稍后重试", ErrorKind.UNKNOWN, retryable = true),
-                        )
-                    }
-                }
-            }
-            null
+            if (epoch == trackEpoch) markClipError(index, failure.message)
+            failure
         }
     }
 
@@ -1814,7 +1882,8 @@ class DefaultReadingService(
         synthLock(index).withLock {
             val clip = currentClips[index]
             if (clip.isReadyFile() || clip?.status == ClipStatus.ERROR) return@withLock
-            synthesizeSegment(index, track, foreground = false, epoch = epoch)
+            val failure = synthesizeSegment(index, track, foreground = false, epoch = epoch)
+            if (epoch == trackEpoch && failure != null) prefetchFailures[index] = failure
         }
     }
 
@@ -1842,8 +1911,9 @@ class DefaultReadingService(
         endedHandledFor = null
         cancelPrefetch()
         cancelPlaybackJob()
+        prefetchFailures.remove(target)
         _player.update {
-            it.copy(currentIndex = target, positionInSegmentMs = 0, error = null)
+            it.copy(currentIndex = target, positionInSegmentMs = 0, error = null, skippedSegment = null)
         }
         persistProgress(target, 0)
         wantPlaying = autoPlay
@@ -1858,7 +1928,7 @@ class DefaultReadingService(
                 scope.launch {
                     runCatching {
                         playbackEngine.setSpeed(_player.value.speed)
-                        playbackEngine.prepare(File(path), 0)
+                        prepareMedia(File(path), 0)
                     }
                 }
             }
@@ -1882,6 +1952,7 @@ class DefaultReadingService(
                     it.copy(
                         positionInSegmentMs = state.positionMs,
                         isPlaying = if (pendingEngineStart) wantPlaying else state.isPlaying,
+                        skippedSegment = if (state.isPlaying) null else it.skippedSegment,
                     )
                 }
                 refreshPreparing()
@@ -1891,15 +1962,11 @@ class DefaultReadingService(
                 handleEnded(state.durationMs)
             }
             is PlaybackEngineState.Error -> {
-                wantPlaying = false
-                pendingEngineStart = false
-                _player.update {
-                    it.copy(
-                        isPlaying = false,
-                        isPreparing = false,
-                        error = UiError(state.message, ErrorKind.UNKNOWN, retryable = true),
-                    )
-                }
+                if (state.mediaId != preparedMediaId) return
+                preparedMediaId = null
+                val index = _player.value.currentIndex
+                val failure = UiError(state.message, ErrorKind.UNKNOWN, retryable = true)
+                if (advanceAfterFailure(index, failure)) startEnginePlay(index + 1, 0)
             }
         }
     }
@@ -1956,7 +2023,7 @@ class DefaultReadingService(
 
     private fun AudioClip?.isReadyFile(): Boolean =
         this != null && status == ClipStatus.READY && !filePath.isNullOrBlank() &&
-            File(filePath!!).isFile
+            File(filePath!!).let { it.isFile && it.length() > 0L }
 
     private fun clipId(track: AudioTrack, index: Int): String = "${track.id}-$index"
 
@@ -1973,12 +2040,12 @@ class DefaultReadingService(
             .associateBy { it.segmentIndex }
             .toMutableMap()
 
-        currentResource = resource
         currentSegments = segments
         activeTrack = track
         currentClips = clips
         endedHandledFor = null
         trackEpoch++
+        prefetchFailures.clear()
         cancelPrefetch()
         cancelPlaybackJob()
         wantPlaying = false
@@ -2013,7 +2080,7 @@ class DefaultReadingService(
         }
         _player.value = PlayerState(
             resourceId = resourceId,
-            title = resource.title,
+            title = allItems.firstOrNull { it.id == resourceId }?.title ?: resource.title,
             sourceKind = resource.sourceKind,
             sourceLabel = sourceLabelFor(resource.sourceKind, resource.sourceUrl),
             segments = segmentStates,
@@ -2032,12 +2099,19 @@ class DefaultReadingService(
         val currentClip = clips[currentIndex]
         val currentPath = currentClip?.takeIf { it.isReadyFile() }?.filePath
         if (currentPath != null) {
-            runCatching { playbackEngine.prepare(File(currentPath), positionMs) }
+            runCatching { prepareMedia(File(currentPath), positionMs) }
         }
         return true
     }
 
+    private suspend fun prepareMedia(file: File, positionMs: Long) {
+        val id = UUID.randomUUID().toString()
+        preparedMediaId = id
+        playbackEngine.prepare(file, positionMs, id)
+    }
+
     private fun cancelPlaybackJob() {
+        preparedMediaId = null
         playbackJob?.cancel()
         playbackJob = null
         pendingEngineStart = false
@@ -2067,9 +2141,8 @@ class DefaultReadingService(
 
     private fun startL2(
         epoch: Int,
-        title: String,
+        spokenTitle: String,
         body: String,
-        spokenTitle: String = speechTitle(title),
     ) {
         l2Epoch++
         val runEpoch = l2Epoch
@@ -2103,7 +2176,7 @@ class DefaultReadingService(
             if (epoch != captureEpoch || runEpoch != l2Epoch) return@launch
             _capture.update { state ->
                 val preview = state.preview ?: return@update state
-                if (preview.title != title || preview.body != body) return@update state
+                if (spokenTitle(preview) != spokenTitle || preview.body != body) return@update state
                 when (result) {
                     is CleanResult.Success -> {
                         if (result.segments.isEmpty()) {
@@ -2163,7 +2236,7 @@ class DefaultReadingService(
             }
             _capture.update { state ->
                 val current = state.preview ?: return@update state
-                if (current.title != preview.title || current.body != preview.body ||
+                if (spokenTitle(current) != spokenTitle(preview) || current.body != preview.body ||
                     current.segmentation != SegmentationSource.RULE
                 ) {
                     return@update state
@@ -2173,27 +2246,14 @@ class DefaultReadingService(
         }
     }
 
-    private fun speechTitle(title: String): String =
-        title.trim().takeUnless { it == TEXT_SOURCE_LABEL } ?: ""
-
     private fun spokenTitle(preview: PreviewState): String =
-        if (preview.titleFromFileName) "" else speechTitle(preview.title)
-
-    private fun splitTextTitle(text: String): Pair<String, String> {
-        val lines = text.lines()
-        val firstIndex = lines.indexOfFirst { it.isNotBlank() }
-        if (firstIndex < 0) return TEXT_SOURCE_LABEL to text
-        val first = lines[firstIndex].trim()
-        val rest = lines.drop(firstIndex + 1).joinToString("\n").trim()
-        val titleLike = first.length <= 80 && first.last() !in TITLE_TERMINATORS
-        return if (titleLike && rest.isNotEmpty()) first to rest else TEXT_SOURCE_LABEL to text
-    }
+        if (preview.speakTitle) preview.title.trim() else ""
 
     private fun publishLibrary(isLoading: Boolean, error: UiError?) {
         _library.update { state ->
             val visible = allItems
                 .filter { matchesQuery(it, state.query) }
-                .filter { matchesFilter(it, state.filter) }
+                .filter(state.filter::matches)
             val continuation = lastOpenedId?.let { id -> allItems.firstOrNull { it.id == id } }
             state.copy(
                 isLoading = isLoading,
@@ -2214,13 +2274,6 @@ class DefaultReadingService(
             item.sourceLabel.contains(needle, ignoreCase = true)
     }
 
-    private fun matchesFilter(item: LibraryItem, filter: LibraryFilter): Boolean = when (filter) {
-        LibraryFilter.ALL -> true
-        LibraryFilter.WEB -> item.sourceKind == SourceKind.URL
-        LibraryFilter.TEXT -> item.sourceKind == SourceKind.TEXT || item.sourceKind == SourceKind.FILE
-        LibraryFilter.CACHED -> item.hasCachedAudio
-    }
-
     private fun sourceLabelFor(kind: SourceKind, url: String?): String = when (kind) {
         SourceKind.TEXT -> TEXT_SOURCE_LABEL
         SourceKind.FILE -> FILE_SOURCE_LABEL
@@ -2228,6 +2281,7 @@ class DefaultReadingService(
     }
 
     private companion object {
+        val CONFIGURATION_ERRORS = setOf(ErrorKind.NO_KEY, ErrorKind.AUTH, ErrorKind.BALANCE, ErrorKind.PERMISSION)
         const val TEXT_SOURCE_LABEL = "粘贴文本"
         const val TEXT_EXTRACTOR = "文本输入"
         const val FILE_SOURCE_LABEL = "文件"
@@ -2239,14 +2293,13 @@ class DefaultReadingService(
         const val NO_LLM_MESSAGE = "尚未配置 LLM Key，当前使用规则分段；到设置填写后可重新 L2"
         const val OFFLINE_MESSAGE = "需要联网合成，请联网后重试"
         const val PREVIEW_TEXT = "你好，这是听我读的音色试听。"
-        val TITLE_TERMINATORS = charArrayOf('。', '！', '？', '!', '?', '；', ';', '…')
     }
 }
 
 private data class PreparedFilePreview(
     val title: String,
     val body: String,
-    val titleFromFileName: Boolean,
+    val speakTitle: Boolean,
     val drafts: List<SegmentDraft>,
 )
 

@@ -2,6 +2,7 @@ package com.cnife.listenreader.data.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -36,13 +37,7 @@ class DataStoreSettingsStore(
     }
 
     private suspend fun migrateLegacyTtsDefaults() {
-        dataStore.edit { prefs ->
-            if (prefs[Keys.MILI_DEFAULT_MIGRATED] != true) {
-                prefs[Keys.TTS_MODEL] = TtsModels.MILI_ZH_EN_V03
-                prefs[Keys.VOICE] = Voices.LINXI
-                prefs[Keys.MILI_DEFAULT_MIGRATED] = true
-            }
-        }
+        dataStore.edit { prefs -> prefs.applyLegacyTtsMigration() }
     }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
@@ -50,11 +45,17 @@ class DataStoreSettingsStore(
     }
 
     override suspend fun setTtsModel(model: String) {
-        dataStore.edit { it[Keys.TTS_MODEL] = model }
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.TTS_MODEL] = model
+        }
     }
 
     override suspend fun setVoice(voice: String) {
-        dataStore.edit { it[Keys.VOICE] = voice }
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.VOICE] = voice
+        }
     }
 
     override suspend fun setPrefetchCount(count: Int) {
@@ -157,6 +158,14 @@ private object Keys {
     val RELEASE_NOTES = stringPreferencesKey("knownReleaseNotes")
     val IGNORED_UPDATE_VERSION = stringPreferencesKey("ignoredUpdateVersion")
     val MILI_DEFAULT_MIGRATED = booleanPreferencesKey("ttsMiliDefaultMigratedV1")
+}
+
+private fun MutablePreferences.applyLegacyTtsMigration() {
+    if (this[Keys.MILI_DEFAULT_MIGRATED] != true) {
+        this[Keys.TTS_MODEL] = TtsModels.MILI_ZH_EN_V03
+        this[Keys.VOICE] = Voices.LINXI
+        this[Keys.MILI_DEFAULT_MIGRATED] = true
+    }
 }
 
 private fun Preferences.toAppSettings(keyStore: EncryptedKeyStore): AppSettings {

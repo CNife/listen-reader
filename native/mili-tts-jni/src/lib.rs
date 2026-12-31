@@ -77,11 +77,17 @@ impl Mili {
     }
 
     fn load_yomi_bytes(&mut self, bytes: &[u8]) -> Result<(), String> {
+        if self.yomi.is_some() {
+            return Ok(());
+        }
         self.yomi = Some(MiliYomiZh::from_bytes(bytes)?);
         Ok(())
     }
 
     fn load_trunk_static(&mut self, bytes: &'static [u8]) -> Result<(), String> {
+        if self.trunk.is_some() {
+            return Ok(());
+        }
         let file = chibi_core::gguf::read(bytes)?;
         let model = Model::new(&file)?;
         self.trunk = Some(LoadedTrunk::from_model(model));
@@ -171,11 +177,7 @@ impl Mili {
             } else {
                 0.0
             };
-            let target = rest_target_len(&part, rest, rate, chunk);
-            audio.extend_from_slice(&part);
-            if audio.len() < target {
-                audio.resize(target, 0.0);
-            }
+            append_with_rest(&mut audio, &part, rest, rate, chunk);
         }
         Ok(audio)
     }
@@ -206,10 +208,41 @@ fn rest_target_len(audio: &[f32], seconds: f32, rate: usize, chunk: usize) -> us
     ((last_chunk + 1) * chunk + (seconds * rate as f32).ceil() as usize).max(audio.len())
 }
 
+fn append_with_rest(audio: &mut Vec<f32>, part: &[f32], rest: f32, rate: usize, chunk: usize) {
+    let start = audio.len();
+    let target = start + rest_target_len(part, rest, rate, chunk);
+    audio.extend_from_slice(part);
+    if audio.len() < target {
+        audio.resize(target, 0.0);
+    }
+}
+
+fn aligned_words(bytes: &[u8]) -> Vec<u32> {
+    let mut words = vec![0u32; bytes.len().div_ceil(4).max(1)];
+    let aligned = unsafe { std::slice::from_raw_parts_mut(words.as_mut_ptr().cast::<u8>(), bytes.len()) };
+    aligned.copy_from_slice(bytes);
+    words
+}
+
+fn validate_trunk_bytes(bytes: &[u8]) -> Result<(), String> {
+    let words = aligned_words(bytes);
+    let aligned = unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), bytes.len()) };
+    let file = chibi_core::gguf::read(aligned)?;
+    Model::new(&file)?;
+    Ok(())
+}
+
+fn validate_adapter_bytes(bytes: &[u8], trunk: &LoadedTrunk) -> Result<(), String> {
+    let words = aligned_words(bytes);
+    let aligned = unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), bytes.len()) };
+    let file = chibi_core::gguf::read(aligned)?;
+    FilmAdapter::new(&file, &trunk.model.config)?;
+    Ok(())
+}
+
 struct GlobalMili(Option<Mili>);
 
 unsafe impl Send for GlobalMili {}
-
 
 fn panic_text(payload: Box<dyn Any + Send>) -> String {
     if let Some(text) = payload.downcast_ref::<&str>() {
@@ -259,7 +292,6 @@ fn read_string(env: &mut JNIEnv, text: &JString) -> Result<String, String> {
     Ok(java.to_string_lossy().into_owned())
 }
 
-
 fn lock_mili() -> std::sync::MutexGuard<'static, GlobalMili> {
     static GLOBAL_MILI: LazyLock<Mutex<GlobalMili>> =
         LazyLock::new(|| Mutex::new(GlobalMili(Some(Mili::new()))));
@@ -274,10 +306,9 @@ pub extern "system" fn Java_com_cnife_listenreader_tts_MiliTtsNative_nativeLoadY
 ) {
     guarded(&mut env, (), |env| {
         let bytes = read_byte_array(env, &bytes)?;
-        let aligned = memory::leak_aligned(&bytes);
         let mut slot = lock_mili();
         let mili = slot.0.get_or_insert_with(Mili::new);
-        mili.load_yomi_bytes(aligned)
+        mili.load_yomi_bytes(&bytes)
     });
 }
 
@@ -289,9 +320,13 @@ pub extern "system" fn Java_com_cnife_listenreader_tts_MiliTtsNative_nativeLoadT
 ) {
     guarded(&mut env, (), |env| {
         let bytes = read_byte_array(env, &bytes)?;
-        let aligned = memory::leak_aligned(&bytes);
         let mut slot = lock_mili();
         let mili = slot.0.get_or_insert_with(Mili::new);
+        if mili.trunk.is_some() {
+            return Ok(());
+        }
+        validate_trunk_bytes(&bytes)?;
+        let aligned = memory::leak_aligned(&bytes);
         mili.load_trunk_static(aligned)
     });
 }
@@ -304,9 +339,16 @@ pub extern "system" fn Java_com_cnife_listenreader_tts_MiliTtsNative_nativeLoadA
 ) -> jint {
     guarded(&mut env, -1, |env| {
         let bytes = read_byte_array(env, &bytes)?;
-        let aligned = memory::leak_aligned(&bytes);
         let mut slot = lock_mili();
         let mili = slot.0.get_or_insert_with(Mili::new);
+        {
+            let trunk = mili
+                .trunk
+                .as_ref()
+                .ok_or_else(|| "call load_trunk first".to_string())?;
+            validate_adapter_bytes(&bytes, trunk)?;
+        }
+        let aligned = memory::leak_aligned(&bytes);
         mili.load_adapter_static(aligned)
             .map(|handle| handle as jint)
     })
@@ -367,4 +409,23 @@ pub extern "system" fn Java_com_cnife_listenreader_tts_MiliTtsNative_nativeRelea
         slot.0 = None;
         Ok(())
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn append_with_rest_adds_silence_after_each_sentence() {
+        let mut audio = Vec::new();
+        let first = vec![0.5f32; 240];
+        let second = vec![0.25f32; 240];
+        append_with_rest(&mut audio, &first, 0.5, 24000, 240);
+        let first_len = audio.len();
+        append_with_rest(&mut audio, &second, 0.0, 24000, 240);
+        assert_eq!(first_len, 240 + 12000);
+        assert_eq!(audio.len(), first_len + 240);
+        assert!(audio[240..first_len].iter().all(|sample| *sample == 0.0));
+        assert_eq!(audio[first_len], 0.25);
+    }
 }

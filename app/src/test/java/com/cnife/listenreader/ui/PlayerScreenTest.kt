@@ -1,17 +1,21 @@
 package com.cnife.listenreader.ui
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,7 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = Application::class)
+@Config(application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class PlayerScreenTest {
 
     @get:Rule
@@ -145,15 +149,26 @@ class PlayerScreenTest {
     }
 
     @Test
-    fun `speed chip cycles playback speed`() {
+    fun `speed chip opens slider sheet and updates speed live`() {
         val service = FakeReadingService(initialPlayer = playerState())
         setPlayerScreen(service)
 
         composeRule.onNodeWithTag("player-speed").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf(1.25f), service.speedChanges)
-        composeRule.onNodeWithText("1.25×").assertIsDisplayed()
+        composeRule.onNodeWithTag("speed-sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("speed-value").assertTextContains("1.0×")
+        composeRule.onNodeWithTag("speed-slider")
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(1.5f) }
+        composeRule.waitForIdle()
+
+        assertEquals(1.5f, service.speedChanges.last(), 0.001f)
+        composeRule.onNodeWithTag("speed-value").assertTextContains("1.5×")
+        composeRule.onNodeWithTag("speed-reset").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+
+        assertEquals(1.0f, service.speedChanges.last(), 0.001f)
+        composeRule.onNodeWithTag("speed-value").assertTextContains("1.0×")
     }
 
     @Test
@@ -189,6 +204,112 @@ class PlayerScreenTest {
         composeRule.onNodeWithTag("voice-sheet").assertIsDisplayed()
         composeRule.onNodeWithText("音色").assertIsDisplayed()
         composeRule.onNodeWithTag("voice-option-${Voices.WENROU}").assertIsSelected()
+    }
+
+    @Test
+    fun `voice sheet selects a voice from another vendor atomically`() {
+        val service = FakeReadingService(
+            initialPlayer = playerState(),
+            initialSettings = SettingsState(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                qwenKeyConfigured = true,
+            ),
+        )
+        setPlayerScreen(service)
+
+        composeRule.onNodeWithTag("player-voice").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("voice-vendor-QWEN")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("voice-option-${Voices.LOONGJOHN}")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("voice-sheet").assertDoesNotExist()
+        assertEquals(listOf(TtsModels.QWEN_FLASH to Voices.LOONGJOHN), service.selectedVoices)
+        assertEquals(TtsModels.QWEN_FLASH, service.settings.value.ttsModel)
+        assertEquals(Voices.LOONGJOHN, service.settings.value.voice)
+    }
+
+    @Test
+    fun `voice sheet key warning closes the sheet and opens settings`() {
+        var openedSettings = false
+        val service = FakeReadingService(
+            initialPlayer = playerState(),
+            initialSettings = SettingsState(ttsModel = TtsModels.MINI, voice = Voices.WENROU),
+        )
+        setPlayerScreen(service, onOpenSettings = { openedSettings = true })
+
+        composeRule.onNodeWithTag("player-voice").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("voice-key-warning").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-go-settings")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("voice-sheet").assertDoesNotExist()
+        assertTrue(openedSettings)
+    }
+
+    @Test
+    fun `top bar shows progress badge instead of static title at document top`() {
+        val service = FakeReadingService(initialPlayer = playerState())
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player-progress-badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("player-topbar-title").assertDoesNotExist()
+        composeRule.onNodeWithText("正在朗读").assertDoesNotExist()
+        composeRule.onNodeWithTag("player-settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun `top bar fades in article title and segment progress after title scrolls away`() {
+        val service = FakeReadingService(initialPlayer = longPlayerState(currentIndex = 20))
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player-topbar-title").assertIsDisplayed()
+        composeRule.onNodeWithTag("player-topbar-title").assertTextContains("长文章")
+        composeRule.onNodeWithTag("player-topbar-progress").assertTextContains("21 / 60 段")
+        composeRule.onNodeWithTag("player-progress-badge").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress bar click seeks to the target segment`() {
+        val service = FakeReadingService(initialPlayer = playerState())
+        setPlayerScreen(service)
+
+        composeRule.onNodeWithTag("player-progress").performTouchInput {
+            click(Offset(width * 0.75f, height / 2f))
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(2, service.lastSeekIndex)
+    }
+
+    @Test
+    fun `progress bar click maps uncached segments using estimated durations`() {
+        val state = playerState().copy(
+            segments = listOf(
+                PlayerSegment(0, "一二", SegmentKind.PARAGRAPH, 0L, ClipStatus.PENDING),
+                PlayerSegment(1, "三四", SegmentKind.PARAGRAPH, 0L, ClipStatus.PENDING),
+                PlayerSegment(2, "五六", SegmentKind.PARAGRAPH, 0L, ClipStatus.PENDING),
+            ),
+            currentIndex = 0,
+            totalDurationMs = 1_500L,
+        )
+        val service = FakeReadingService(initialPlayer = state)
+        setPlayerScreen(service)
+
+        composeRule.onNodeWithTag("player-progress").performTouchInput {
+            click(Offset(width * 0.5f, height / 2f))
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, service.lastSeekIndex)
     }
 
     @Test
@@ -278,6 +399,23 @@ class PlayerScreenTest {
         service.setFollow(true)
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithTag("player-segment-20").assertIsDisplayed()
+    }
+
+    @Test
+    fun `free browsing shows recall capsule that returns to current segment and re-enables follow`() {
+        val service = FakeReadingService(
+            initialPlayer = longPlayerState(currentIndex = 20, follow = false),
+        )
+        setPlayerScreen(service)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("player-recall").assertIsDisplayed()
+        composeRule.onNodeWithText("回到第 21 段").assertIsDisplayed()
+        composeRule.onNodeWithTag("player-recall").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(service.player.value.follow)
         composeRule.onNodeWithTag("player-segment-20").assertIsDisplayed()
     }
 

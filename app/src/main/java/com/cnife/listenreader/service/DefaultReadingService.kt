@@ -984,6 +984,20 @@ class DefaultReadingService(
         switchTrack(model = normalizedModel, voice = nextVoice)
     }
 
+    override fun selectVoice(modelId: String, voiceId: String) {
+        val normalizedModel = TtsModels.normalize(modelId)
+        val normalizedVoice = Voices.normalizeForModel(normalizedModel, voiceId)
+        val previousModel = _settings.value.ttsModel
+        val previousVoice = _settings.value.voice
+        _settings.update { it.copy(ttsModel = normalizedModel, voice = normalizedVoice) }
+        persistSettings {
+            if (normalizedModel != previousModel || normalizedVoice != previousVoice) {
+                settingsStore.setVoiceSelection(normalizedModel, normalizedVoice)
+            }
+        }
+        switchTrack(model = normalizedModel, voice = normalizedVoice)
+    }
+
     private fun switchTrack(model: String, voice: String) {
         val resourceId = _player.value.resourceId ?: return
         scope.launch {
@@ -1390,31 +1404,33 @@ class DefaultReadingService(
         }
     }
 
-    override fun previewVoice(voiceId: String) {
-        val model = _settings.value.ttsModel
-        if (!_settings.value.activeTtsKeyConfigured) {
+    override fun previewVoice(voiceId: String, modelId: String?) {
+        auditionJob?.cancel()
+        val model = TtsModels.normalize(modelId ?: _settings.value.ttsModel)
+        val voice = Voices.normalizeForModel(model, voiceId)
+        val vendor = TtsModels.vendorOf(model)
+        if (!_settings.value.keyConfiguredFor(vendor)) {
             _settings.update {
                 it.copy(
-                    auditionVoice = voiceId,
+                    auditionVoice = voice,
                     isAuditioning = false,
-                    auditionError = "尚未完成${_settings.value.activeVendorName}配置，请到设置填写",
+                    auditionError = "尚未完成${vendor.displayName}配置，请到设置填写",
                 )
             }
             return
         }
         _settings.update {
-            it.copy(auditionVoice = voiceId, isAuditioning = true, auditionError = null)
+            it.copy(auditionVoice = voice, isAuditioning = true, auditionError = null)
         }
-        auditionJob?.cancel()
         auditionJob = scope.launch {
             try {
                 val directory = previewDir
                     ?: throw SpeechException(ErrorKind.UNKNOWN, "试听缓存目录不可用")
-                val extension = if (TtsModels.vendorOf(model) == TtsVendor.MILI) "wav" else "mp3"
-                val file = File(directory, "${model}_${voiceId}.$extension")
+                val extension = if (vendor == TtsVendor.MILI) "wav" else "mp3"
+                val file = File(directory, "${model}_${voice}.$extension")
                 if (!file.isFile || file.length() <= 0L) {
                     directory.mkdirs()
-                    speechSynthesizer.synthesize(PREVIEW_TEXT, model, voiceId, file)
+                    speechSynthesizer.synthesize(PREVIEW_TEXT, model, voice, file)
                 }
                 auditionPlayer.play(file)
                 _settings.update { it.copy(isAuditioning = false, auditionError = null) }
@@ -1936,16 +1952,7 @@ class DefaultReadingService(
     }
 
     private fun estimateTotalDuration(segments: List<PlayerSegment>): Long =
-        segments.sumOf { segment ->
-            if (segment.status == ClipStatus.READY && segment.durationMs > 0) {
-                segment.durationMs
-            } else {
-                estimateSegmentDuration(segment.text)
-            }
-        }
-
-    private fun estimateSegmentDuration(text: String): Long =
-        (text.length * 1000L / CHARS_PER_SECOND).toLong().coerceAtLeast(500L)
+        segments.sumOf { it.playbackDurationMs() }
 
     private fun AudioClip?.isReadyFile(): Boolean =
         this != null && status == ClipStatus.READY && !filePath.isNullOrBlank() &&
@@ -2226,7 +2233,6 @@ class DefaultReadingService(
         const val FILE_SOURCE_LABEL = "文件"
         const val FILE_EXTRACTOR = "文件导入"
         const val FILE_READ_FAILURE = "读取文件失败，请稍后重试"
-        const val CHARS_PER_SECOND = 4.5
         const val SLEEP_TIMER_TICK_MS = 1_000L
         const val MAX_CONCURRENT_PREFETCH = 2
         const val UPDATE_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000

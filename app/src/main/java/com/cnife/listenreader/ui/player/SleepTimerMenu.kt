@@ -39,12 +39,14 @@ fun SleepTimerButton(
     var expanded by remember { mutableStateOf(false) }
     val active = state.sleepTimerMinutes != null
     Box(modifier = modifier) {
-        PlayerPill(
-            text = sleepTimerLabel(state),
+        DockTool(
+            value = sleepTimerValue(state),
+            label = "睡眠定时",
             onClick = { expanded = true },
             active = active,
             testTag = "player-sleep-timer",
-            textTag = "player-sleep-remaining",
+            valueTag = "player-sleep-remaining",
+            modifier = Modifier.fillMaxWidth(),
         )
         if (expanded) {
             Popup(
@@ -112,10 +114,11 @@ private fun SleepTimerRow(
     }
 }
 
-internal fun sleepTimerLabel(state: PlayerState): String {
+internal fun sleepTimerValue(state: PlayerState): String {
     val remainingMs = state.sleepTimerRemainingMs
-    if (state.sleepTimerMinutes == null || remainingMs == null) return "睡眠定时"
-    return "睡眠定时 ${formatTimerRemaining(remainingMs)}"
+    if (state.sleepTimerMinutes == null) return "未开启"
+    if (remainingMs == null) return "${state.sleepTimerMinutes} 分钟"
+    return formatTimerRemaining(remainingMs)
 }
 
 internal fun formatTimerRemaining(ms: Long): String {

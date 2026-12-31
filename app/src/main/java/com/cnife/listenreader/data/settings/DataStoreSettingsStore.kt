@@ -58,6 +58,14 @@ class DataStoreSettingsStore(
         }
     }
 
+    override suspend fun setVoiceSelection(model: String, voice: String) {
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.TTS_MODEL] = model
+            prefs[Keys.VOICE] = voice
+        }
+    }
+
     override suspend fun setPrefetchCount(count: Int) {
         dataStore.edit { it[Keys.PREFETCH] = count.coerceIn(0, 8) }
     }

@@ -63,7 +63,7 @@ fun TtsSettingsSection(service: ReadingService) {
         onTestQwen = service::testQwen,
         onTestMili = service::testMili,
         onVoiceChange = service::setVoice,
-        onPreviewVoice = service::previewVoice,
+        onPreviewVoice = { voice -> service.previewVoice(voice) },
     )
 }
 
@@ -320,11 +320,11 @@ internal fun TtsSettingsContent(
             VoiceSheetContent(
                 selectedVoice = state.voice,
                 state = state,
-                onSelect = { voice ->
+                onSelect = { _, voice ->
                     onVoiceChange(voice)
                     showVoiceSheet = false
                 },
-                onPreview = onPreviewVoice,
+                onPreview = { _, voice -> onPreviewVoice(voice) },
                 onDone = { showVoiceSheet = false },
             )
         }

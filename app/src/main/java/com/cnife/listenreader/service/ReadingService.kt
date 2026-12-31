@@ -57,6 +57,7 @@ interface ReadingService {
     fun setSleepTimer(minutes: Int?)
     fun setVoice(voiceId: String)
     fun setModel(modelId: String)
+    fun selectVoice(modelId: String, voiceId: String)
     fun retrySegment(index: Int)
     fun setFollow(enabled: Boolean)
     fun toggleFollow()
@@ -73,7 +74,7 @@ interface ReadingService {
     fun testQwen()
     fun testMili()
     fun testLlm()
-    fun previewVoice(voiceId: String)
+    fun previewVoice(voiceId: String, modelId: String? = null)
     fun clearOldAudioTracks()
     fun refreshStorageUsage()
 
@@ -100,6 +101,15 @@ data class PlayerSegment(
     val durationMs: Long,
     val status: ClipStatus,
 )
+
+private const val SEGMENT_CHARS_PER_SECOND = 4.5
+
+internal fun PlayerSegment.playbackDurationMs(): Long =
+    if (status == ClipStatus.READY && durationMs > 0L) {
+        durationMs
+    } else {
+        (text.length * 1000L / SEGMENT_CHARS_PER_SECOND).toLong().coerceAtLeast(500L)
+    }
 
 data class AudioTrackInfo(val id: String, val model: String, val voice: String)
 
@@ -202,11 +212,13 @@ data class SettingsState(
     val update: UpdateState = UpdateState(),
 ) {
     val activeTtsKeyConfigured: Boolean
-        get() = when (TtsModels.vendorOf(ttsModel)) {
-            TtsVendor.QWEN -> qwenKeyConfigured
-            TtsVendor.STEPFUN -> stepFunKeyConfigured
-            TtsVendor.MILI -> true
-        }
+        get() = keyConfiguredFor(TtsModels.vendorOf(ttsModel))
+
+    fun keyConfiguredFor(vendor: TtsVendor): Boolean = when (vendor) {
+        TtsVendor.QWEN -> qwenKeyConfigured
+        TtsVendor.STEPFUN -> stepFunKeyConfigured
+        TtsVendor.MILI -> true
+    }
 
     val activeVendorName: String
         get() = TtsModels.vendorOf(ttsModel).displayName

@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cnife.listenreader.ListenReaderApp
@@ -181,6 +183,11 @@ class UiSnapshotTest {
                     positionInSegmentMs = 400L,
                     totalDurationMs = 8_000L,
                     isPlaying = true,
+                    activeTrack = com.cnife.listenreader.service.AudioTrackInfo(
+                        "t1",
+                        TtsModels.MILI_ZH_EN_V03,
+                        Voices.LINXI,
+                    ),
                 ),
             ),
         )
@@ -188,6 +195,84 @@ class UiSnapshotTest {
         composeRule.onNodeWithText("在通勤路上听见长文").performClick()
         composeRule.waitForIdle()
         captureSnapshot("player-active")
+    }
+
+    @Test
+    fun snapshot_speedSheet() {
+        render(
+            FakeReadingService(
+                initialLibrary = LibraryState(
+                    isLoading = false,
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                ),
+                initialPlayer = PlayerState(
+                    resourceId = "r1",
+                    title = "在通勤路上听见长文",
+                    sourceKind = SourceKind.URL,
+                    sourceLabel = "example.com",
+                    segments = playerSegments(),
+                    currentIndex = 1,
+                    positionInSegmentMs = 400L,
+                    totalDurationMs = 8_000L,
+                    isPlaying = true,
+                    speed = 1.3f,
+                    activeTrack = com.cnife.listenreader.service.AudioTrackInfo(
+                        "t1",
+                        TtsModels.MILI_ZH_EN_V03,
+                        Voices.LINXI,
+                    ),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("在通勤路上听见长文").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player-speed").performClick()
+        composeRule.waitForIdle()
+        captureSnapshot("speed-sheet", nodeTag = "speed-sheet")
+    }
+
+    @Test
+    fun snapshot_playerScrolled() {
+        render(
+            FakeReadingService(
+                initialLibrary = LibraryState(
+                    isLoading = false,
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 30, true)),
+                ),
+                initialPlayer = PlayerState(
+                    resourceId = "r1",
+                    title = "在通勤路上听见长文",
+                    sourceKind = SourceKind.URL,
+                    sourceLabel = "example.com",
+                    segments = (0 until 30).map {
+                        PlayerSegment(
+                            it,
+                            "第${it + 1}段：把长文交给耳朵，剩下的路只管听。",
+                            SegmentKind.PARAGRAPH,
+                            1_000L,
+                            ClipStatus.READY,
+                        )
+                    },
+                    currentIndex = 8,
+                    totalDurationMs = 30_000L,
+                    isPlaying = true,
+                    activeTrack = com.cnife.listenreader.service.AudioTrackInfo(
+                        "t1",
+                        TtsModels.MILI_ZH_EN_V03,
+                        Voices.LINXI,
+                    ),
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText("在通勤路上听见长文").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player-lyrics").performTouchInput {
+            swipeUp(durationMillis = 800)
+        }
+        composeRule.waitForIdle()
+        captureSnapshot("player-scrolled")
     }
 
     @Test
@@ -400,6 +485,11 @@ class UiSnapshotTest {
                     positionInSegmentMs = 400L,
                     totalDurationMs = 8_000L,
                     isPlaying = true,
+                    activeTrack = com.cnife.listenreader.service.AudioTrackInfo(
+                        "t1",
+                        TtsModels.MILI_ZH_EN_V03,
+                        Voices.LINXI,
+                    ),
                 ),
             ),
         )
@@ -511,8 +601,9 @@ class UiSnapshotTest {
                         VoiceSheetContent(
                             selectedVoice = Voices.DEFAULT,
                             state = SettingsState(),
-                            onSelect = {},
-                            onPreview = {},
+                            showVendorTabs = true,
+                            onSelect = { _, _ -> },
+                            onPreview = { _, _ -> },
                             onDone = {},
                         )
                     }

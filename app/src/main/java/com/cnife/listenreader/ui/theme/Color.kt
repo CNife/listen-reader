@@ -28,7 +28,6 @@ private val LightLink = Color(0xFF005BAB)
 private val LightNight = Color(0xFF213183)
 private val LightFieldBorder = Color(0xFFDDDDDD)
 private val LightCurrentBg = Color(0xFFEAF3FD)
-private val LightCurrentBar = Color(0xFF0075DE)
 private val LightSelectedPill = Color(0xFFFFFFFF)
 private val LightScrim = Color(0x52000000)
 
@@ -46,7 +45,6 @@ private val DarkLink = Color(0xFF62AEF0)
 private val DarkNight = Color(0xFF2A3166)
 private val DarkFieldBorder = Color(0xFF3A3A37)
 private val DarkCurrentBg = Color(0xFF1C2A3A)
-private val DarkCurrentBar = Color(0xFF62AEF0)
 private val DarkSelectedPill = Color(0xFF2C2C2A)
 private val DarkScrim = Color(0x99000000)
 
@@ -72,7 +70,6 @@ data class LrColors(
     val nightTrack: Color,
     val fieldBorder: Color,
     val currentBg: Color,
-    val currentBar: Color,
     val selectedPill: Color,
     val scrim: Color,
 )
@@ -98,7 +95,6 @@ val LightLrColors = LrColors(
     nightTrack = Color(0x38FFFFFF),
     fieldBorder = LightFieldBorder,
     currentBg = LightCurrentBg,
-    currentBar = LightCurrentBar,
     selectedPill = LightSelectedPill,
     scrim = LightScrim,
 )
@@ -124,7 +120,6 @@ val DarkLrColors = LrColors(
     nightTrack = Color(0x38FFFFFF),
     fieldBorder = DarkFieldBorder,
     currentBg = DarkCurrentBg,
-    currentBar = DarkCurrentBar,
     selectedPill = DarkSelectedPill,
     scrim = DarkScrim,
 )
@@ -230,11 +225,6 @@ val CurrentBg: Color
     @Composable
     @ReadOnlyComposable
     get() = LocalLrColors.current.currentBg
-
-val CurrentBar: Color
-    @Composable
-    @ReadOnlyComposable
-    get() = LocalLrColors.current.currentBar
 
 val SelectedPill: Color
     @Composable

@@ -89,7 +89,9 @@ class FakeReadingService(
     var fileName: String = "notes.txt"
 
     val voiceChanges = mutableListOf<String>()
+    val selectedVoices = mutableListOf<Pair<String, String>>()
     val previewedVoices = mutableListOf<String>()
+    val previewRequests = mutableListOf<Pair<String?, String>>()
     val retriedSegments = mutableListOf<Int>()
     var clearOldAudioTracksCalls: Int = 0
         private set
@@ -398,6 +400,17 @@ class FakeReadingService(
         _settings.update { it.copy(ttsModel = normalizedModel, voice = nextVoice) }
     }
 
+    override fun selectVoice(modelId: String, voiceId: String) {
+        val normalizedModel = TtsModels.normalize(modelId)
+        val normalizedVoice = Voices.normalizeForModel(normalizedModel, voiceId)
+        selectedVoices += normalizedModel to normalizedVoice
+        _settings.update { it.copy(ttsModel = normalizedModel, voice = normalizedVoice) }
+        _player.update { state ->
+            val track = state.activeTrack ?: return@update state
+            state.copy(activeTrack = track.copy(model = normalizedModel, voice = normalizedVoice))
+        }
+    }
+
     override fun retrySegment(index: Int) {
         retriedSegments += index
     }
@@ -489,8 +502,9 @@ class FakeReadingService(
         _settings.update { it.copy(llmTest = TestState.Success("LLM 连接正常")) }
     }
 
-    override fun previewVoice(voiceId: String) {
+    override fun previewVoice(voiceId: String, modelId: String?) {
         previewedVoices += voiceId
+        previewRequests += modelId to voiceId
         _settings.update { it.copy(auditionVoice = voiceId, isAuditioning = false, auditionError = null) }
     }
 

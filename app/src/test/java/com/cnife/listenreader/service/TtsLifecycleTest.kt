@@ -406,6 +406,51 @@ class TtsLifecycleTest {
     }
 
     @Test
+    fun `select voice updates model and voice atomically with one track switch`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 2)
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                stepFunKeyConfigured = true,
+                qwenKeyConfigured = true,
+                prefetchCount = 0,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+
+        h.service.selectVoice(TtsModels.QWEN_FLASH, Voices.LOONGJOHN)
+        advanceUntilIdle()
+
+        assertEquals(TtsModels.QWEN_FLASH, h.settings.current.ttsModel)
+        assertEquals(Voices.LOONGJOHN, h.settings.current.voice)
+        assertEquals(TtsModels.QWEN_FLASH, h.service.player.value.activeTrack?.model)
+        assertEquals(Voices.LOONGJOHN, h.service.player.value.activeTrack?.voice)
+        assertEquals(1, h.synth.calls.size)
+        assertEquals(TtsModels.QWEN_FLASH, h.synth.calls.single().model)
+        assertEquals(Voices.LOONGJOHN, h.synth.calls.single().voice)
+    }
+
+    @Test
+    fun `select voice normalizes the voice against the chosen model`() = runTest {
+        val store = newStore()
+        val h = harness(store = store)
+        advanceUntilIdle()
+
+        h.service.selectVoice(TtsModels.QWEN_FLASH, Voices.WENROU)
+        advanceUntilIdle()
+
+        assertEquals(TtsModels.QWEN_FLASH, h.settings.current.ttsModel)
+        assertEquals(Voices.LONGANHUAN, h.settings.current.voice)
+        assertEquals(Voices.LONGANHUAN, h.service.settings.value.voice)
+        assertTrue(h.synth.calls.isEmpty())
+    }
+
+    @Test
     fun `cached segment plays offline without any key or synthesis request`() = runTest {
         val store = newStore()
         val file = readyClipFile(store, RESOURCE_ID, TRACK_ID, 0)
@@ -533,6 +578,88 @@ class TtsLifecycleTest {
         assertEquals(2, h.synth.calls.size)
         assertTrue(h.synth.calls.last().destination.name.startsWith(TtsModels.QWEN_FLASH))
         assertEquals(3, h.audition.played.size)
+    }
+
+    @Test
+    fun `preview voice with explicit model uses that vendor key and cache without switching active model`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 1)
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                stepFunKeyConfigured = true,
+                qwenKeyConfigured = true,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.previewVoice(Voices.LOONGJOHN, TtsModels.QWEN_FLASH)
+        advanceUntilIdle()
+
+        assertEquals(1, h.synth.calls.size)
+        val expected = File(h.previewDir, "${TtsModels.QWEN_FLASH}_${Voices.LOONGJOHN}.mp3")
+        assertEquals(expected.absolutePath, h.synth.calls.single().destination.absolutePath)
+        assertEquals(TtsModels.QWEN_FLASH, h.synth.calls.single().model)
+        assertEquals(Voices.LOONGJOHN, h.synth.calls.single().voice)
+        assertEquals(expected.absolutePath, h.audition.played.single().absolutePath)
+        assertNull(h.service.settings.value.auditionError)
+        assertEquals(TtsModels.MINI, h.service.settings.value.ttsModel)
+        assertEquals(Voices.WENROU, h.service.settings.value.voice)
+
+        h.service.previewVoice(Voices.LOONGJOHN, TtsModels.QWEN_FLASH)
+        advanceUntilIdle()
+        assertEquals(1, h.synth.calls.size)
+        assertEquals(2, h.audition.played.size)
+    }
+
+    @Test
+    fun `preview voice with explicit model reports missing configuration for that vendor`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 1)
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MILI_ZH_EN_V03,
+                voice = Voices.LINXI,
+                stepFunKeyConfigured = false,
+                qwenKeyConfigured = false,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.previewVoice(Voices.LOONGJOHN, TtsModels.QWEN_FLASH)
+        advanceUntilIdle()
+
+        assertTrue(h.synth.calls.isEmpty())
+        assertTrue(h.audition.played.isEmpty())
+        val auditionError = h.service.settings.value.auditionError.orEmpty()
+        assertTrue(auditionError.contains("千问") && auditionError.contains("设置"))
+        assertEquals(TtsModels.MILI_ZH_EN_V03, h.service.settings.value.ttsModel)
+    }
+
+    @Test
+    fun `previewing an unconfigured vendor cancels the previous audition`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 1)
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                stepFunKeyConfigured = true,
+                qwenKeyConfigured = false,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.previewVoice(Voices.WENROU)
+        h.service.previewVoice(Voices.LONGANHUAN, TtsModels.QWEN_FLASH)
+        advanceUntilIdle()
+
+        assertTrue(h.synth.calls.isEmpty())
+        assertTrue(h.audition.played.isEmpty())
+        assertFalse(h.service.settings.value.isAuditioning)
+        val auditionError = h.service.settings.value.auditionError.orEmpty()
+        assertTrue(auditionError.contains("千问") && auditionError.contains("设置"))
     }
 
     @Test

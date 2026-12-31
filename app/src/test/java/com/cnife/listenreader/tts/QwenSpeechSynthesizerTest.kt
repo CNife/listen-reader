@@ -5,6 +5,7 @@ import com.cnife.listenreader.model.QwenDefaults
 import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.testing.FakeSettingsStore
+import com.cnife.listenreader.testing.fakeMiliSynthesizer
 import java.io.File
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
@@ -241,6 +242,7 @@ class QwenSpeechSynthesizerTest {
         val router = RoutingSpeechSynthesizer(
             stepFun = stepSynth,
             qwen = qwenSynth,
+            mili = fakeMiliSynthesizer(tempFolder.newFolder("route-mili")),
         )
 
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(mp3)))

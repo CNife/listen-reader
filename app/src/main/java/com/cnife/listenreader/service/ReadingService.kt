@@ -71,6 +71,7 @@ interface ReadingService {
     fun setPrefetchCount(count: Int)
     fun testStepFun()
     fun testQwen()
+    fun testMili()
     fun testLlm()
     fun previewVoice(voiceId: String)
     fun clearOldAudioTracks()
@@ -187,6 +188,7 @@ data class SettingsState(
     val prefetchCount: Int = 6,
     val stepFunTest: TestState = TestState.Idle,
     val qwenTest: TestState = TestState.Idle,
+    val miliTest: TestState = TestState.Idle,
     val llmTest: TestState = TestState.Idle,
     val storage: StorageUsage = StorageUsage(0, 0),
     val isClearing: Boolean = false,
@@ -203,6 +205,7 @@ data class SettingsState(
         get() = when (TtsModels.vendorOf(ttsModel)) {
             TtsVendor.QWEN -> qwenKeyConfigured
             TtsVendor.STEPFUN -> stepFunKeyConfigured
+            TtsVendor.MILI -> true
         }
 
     val activeVendorName: String

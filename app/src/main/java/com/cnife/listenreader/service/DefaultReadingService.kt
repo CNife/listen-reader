@@ -1148,6 +1148,7 @@ class DefaultReadingService(
         when (vendor) {
             TtsVendor.STEPFUN -> clearStepFunKey()
             TtsVendor.QWEN -> clearQwenKey()
+            TtsVendor.MILI -> Unit
         }
     }
 
@@ -1343,6 +1344,29 @@ class DefaultReadingService(
         }
     }
 
+    override fun testMili() {
+        _settings.update { it.copy(miliTest = TestState.Running, error = null) }
+        scope.launch {
+            try {
+                val voice = Voices.normalizeForModel(TtsModels.MILI_ZH_EN_V03, _settings.value.voice)
+                val result = speechSynthesizer.testConnection(
+                    TtsModels.MILI_ZH_EN_V03,
+                    voice,
+                )
+                _settings.update {
+                    it.copy(
+                        miliTest = if (result.ok) TestState.Success(result.message)
+                        else TestState.Failure(result.message),
+                    )
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                _settings.update { it.copy(miliTest = TestState.Failure("本地合成测试失败，请稍后重试")) }
+            }
+        }
+    }
+
     override fun testLlm() {
         _settings.update { it.copy(llmTest = TestState.Running, error = null) }
         scope.launch {
@@ -1386,7 +1410,8 @@ class DefaultReadingService(
             try {
                 val directory = previewDir
                     ?: throw SpeechException(ErrorKind.UNKNOWN, "试听缓存目录不可用")
-                val file = File(directory, "${model}_${voiceId}.mp3")
+                val extension = if (TtsModels.vendorOf(model) == TtsVendor.MILI) "wav" else "mp3"
+                val file = File(directory, "${model}_${voiceId}.$extension")
                 if (!file.isFile || file.length() <= 0L) {
                     directory.mkdirs()
                     speechSynthesizer.synthesize(PREVIEW_TEXT, model, voiceId, file)
@@ -1653,7 +1678,7 @@ class DefaultReadingService(
     ): AudioClip? {
         if (epoch != trackEpoch) return null
         val segment = currentSegments.firstOrNull { it.index == index } ?: return null
-        val file = libraryStore.audioFile(track.resourceId, track.id, index)
+        val file = libraryStore.audioFile(track.resourceId, track.id, index, track.model)
         val pendingClip = AudioClip(
             id = clipId(track, index),
             trackId = track.id,
@@ -1766,6 +1791,7 @@ class DefaultReadingService(
     private fun isKeyConfiguredFor(model: String): Boolean = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> _settings.value.qwenKeyConfigured
         TtsVendor.STEPFUN -> _settings.value.stepFunKeyConfigured
+        TtsVendor.MILI -> true
     }
 
     private suspend fun prefetchOne(index: Int, track: AudioTrack, epoch: Int) {

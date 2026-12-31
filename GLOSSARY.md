@@ -1,6 +1,6 @@
 # 听我读 (Listen Reader)
 
-本地优先的网页与文本内容提取及 BYOK TTS 语音朗读归档应用。
+本地优先的网页与文本内容提取及语音朗读归档应用，内置本地 mili-tts 离线合成，可选云端 BYOK TTS。
 
 ## Language
 

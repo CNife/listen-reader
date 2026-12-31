@@ -66,6 +66,7 @@ class FakeReadingService(
 
     var stepFunTestResult: TestState = TestState.Success("连接成功，已合成试听音频")
     var qwenTestResult: TestState = TestState.Success("连接成功，已合成试听音频")
+    var miliTestResult: TestState = TestState.Success("本地合成成功")
 
     var lastSavedStepFunKey: String? = null
         private set
@@ -440,6 +441,7 @@ class FakeReadingService(
                     qwenKeyConfigured = false,
                     ttsMessage = "已清除千问 Key",
                 )
+                TtsVendor.MILI -> it
             }
         }
     }
@@ -478,6 +480,11 @@ class FakeReadingService(
         _settings.update { it.copy(qwenTest = TestState.Running) }
         _settings.update { it.copy(qwenTest = qwenTestResult) }
     }
+    override fun testMili() {
+        _settings.update { it.copy(miliTest = TestState.Running) }
+        _settings.update { it.copy(miliTest = miliTestResult) }
+    }
+
     override fun testLlm() {
         _settings.update { it.copy(llmTest = TestState.Success("LLM 连接正常")) }
     }

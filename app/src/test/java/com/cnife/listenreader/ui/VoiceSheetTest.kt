@@ -48,8 +48,23 @@ class VoiceSheetTest {
     }
 
     @Test
+    fun `mili voices render with linxi selected by default`() {
+        setContent()
+
+        assertEquals(3, Voices.entriesForModel(TtsModels.MILI_ZH_EN_V03).size)
+        composeRule.onNodeWithTag("voice-option-${Voices.LINXI}").assertIsSelected()
+        composeRule.onNodeWithText("林溪").assertIsDisplayed()
+        composeRule.onNodeWithText("苏晴").assertIsDisplayed()
+        composeRule.onNodeWithText("陆川").assertIsDisplayed()
+        composeRule.onNodeWithText("当前模型：${TtsModels.MILI_ZH_EN_V03}").assertIsDisplayed()
+    }
+
+    @Test
     fun `step-tts-mini voices render with the current one selected and support scrolling to all 27 voices`() {
-        setContent(state = SettingsState(ttsModel = TtsModels.MINI))
+        setContent(
+            state = SettingsState(ttsModel = TtsModels.MINI, voice = Voices.WENROU),
+            selectedVoice = Voices.WENROU,
+        )
 
         assertEquals(27, Voices.entriesForModel(TtsModels.MINI).size)
         composeRule.onNodeWithTag("voice-option-${Voices.WENROU}").assertIsSelected()
@@ -78,7 +93,10 @@ class VoiceSheetTest {
 
     @Test
     fun `selecting a voice and previewing it invoke the callbacks`() {
-        val (selected, previewed) = setContent()
+        val (selected, previewed) = setContent(
+            state = SettingsState(ttsModel = TtsModels.MINI, voice = Voices.WENROU),
+            selectedVoice = Voices.WENROU,
+        )
 
         composeRule.onNodeWithTag("voice-option-${Voices.LINJIA}").performClick()
         composeRule.onNodeWithTag("voice-preview-${Voices.YUANQI}").performClick()
@@ -92,6 +110,8 @@ class VoiceSheetTest {
     fun `audition error and progress are shown`() {
         setContent(
             state = SettingsState(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.CIXING,
                 isAuditioning = true,
                 auditionVoice = Voices.CIXING,
                 auditionError = "需要联网合成，请联网后重试",

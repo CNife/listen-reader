@@ -2,6 +2,7 @@ package com.cnife.listenreader.data.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -19,6 +20,7 @@ import com.cnife.listenreader.service.ports.RemoteRelease
 import com.cnife.listenreader.service.ports.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by
@@ -29,18 +31,31 @@ class DataStoreSettingsStore(
     private val keyStore: EncryptedKeyStore = EncryptedKeyStore(),
 ) : SettingsStore {
 
-    override val settings: Flow<AppSettings> = dataStore.data.map { it.toAppSettings(keyStore) }
+    override val settings: Flow<AppSettings> = flow {
+        migrateLegacyTtsDefaults()
+        dataStore.data.map { it.toAppSettings(keyStore) }.collect { emit(it) }
+    }
+
+    private suspend fun migrateLegacyTtsDefaults() {
+        dataStore.edit { prefs -> prefs.applyLegacyTtsMigration() }
+    }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.THEME] = mode.name }
     }
 
     override suspend fun setTtsModel(model: String) {
-        dataStore.edit { it[Keys.TTS_MODEL] = model }
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.TTS_MODEL] = model
+        }
     }
 
     override suspend fun setVoice(voice: String) {
-        dataStore.edit { it[Keys.VOICE] = voice }
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.VOICE] = voice
+        }
     }
 
     override suspend fun setPrefetchCount(count: Int) {
@@ -142,6 +157,15 @@ private object Keys {
     val RELEASE_URL = stringPreferencesKey("knownReleaseUrl")
     val RELEASE_NOTES = stringPreferencesKey("knownReleaseNotes")
     val IGNORED_UPDATE_VERSION = stringPreferencesKey("ignoredUpdateVersion")
+    val MILI_DEFAULT_MIGRATED = booleanPreferencesKey("ttsMiliDefaultMigratedV1")
+}
+
+private fun MutablePreferences.applyLegacyTtsMigration() {
+    if (this[Keys.MILI_DEFAULT_MIGRATED] != true) {
+        this[Keys.TTS_MODEL] = TtsModels.MILI_ZH_EN_V03
+        this[Keys.VOICE] = Voices.LINXI
+        this[Keys.MILI_DEFAULT_MIGRATED] = true
+    }
 }
 
 private fun Preferences.toAppSettings(keyStore: EncryptedKeyStore): AppSettings {

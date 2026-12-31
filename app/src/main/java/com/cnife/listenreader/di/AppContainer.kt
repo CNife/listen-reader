@@ -15,6 +15,9 @@ import com.cnife.listenreader.playback.Media3PlaybackEngine
 import com.cnife.listenreader.playback.MediaPlayerAuditionPlayer
 import com.cnife.listenreader.service.DefaultReadingService
 import com.cnife.listenreader.service.ReadingService
+import com.cnife.listenreader.tts.AssetMiliModelSource
+import com.cnife.listenreader.tts.JniMiliTtsEngine
+import com.cnife.listenreader.tts.MiliSpeechSynthesizer
 import com.cnife.listenreader.tts.QwenSpeechSynthesizer
 import com.cnife.listenreader.tts.RoutingSpeechSynthesizer
 import com.cnife.listenreader.tts.StepFunSpeechSynthesizer
@@ -57,19 +60,27 @@ class AppContainer(context: Context) {
             ?.takeIf { it.isNotBlank() }
             ?: QwenDefaults.BASE_URL
 
+    private val ttsCacheDir = File(appContext.cacheDir, "tts")
+
     internal val stepFunSynthesizer = StepFunSpeechSynthesizer(
         settingsStore = settingsStore,
-        cacheDir = File(appContext.cacheDir, "tts"),
+        cacheDir = ttsCacheDir,
         baseUrl = initialStepFunBaseUrl,
     )
     internal val qwenSynthesizer = QwenSpeechSynthesizer(
         settingsStore = settingsStore,
-        cacheDir = File(appContext.cacheDir, "tts"),
+        cacheDir = ttsCacheDir,
         baseUrl = initialQwenBaseUrl,
+    )
+    internal val miliSynthesizer = MiliSpeechSynthesizer(
+        engine = JniMiliTtsEngine(),
+        models = AssetMiliModelSource(appContext.assets),
+        cacheDir = ttsCacheDir,
     )
     internal val speechSynthesizer = RoutingSpeechSynthesizer(
         stepFun = stepFunSynthesizer,
         qwen = qwenSynthesizer,
+        mili = miliSynthesizer,
     )
     private val playbackEngine = Media3PlaybackEngine(appContext, appScope)
     private val auditionPlayer = MediaPlayerAuditionPlayer()

@@ -56,11 +56,15 @@ class TtsSettingsSectionTest {
         val service = FakeReadingService()
         setSection(service)
 
-        composeRule.onNodeWithTag("tts-active-vendor").assertTextContains("StepFun")
-        composeRule.onNodeWithTag("tts-active-model").assertTextContains(TtsModels.MINI)
-        composeRule.onNodeWithTag("tts-status").assertTextContains("缺少 Key")
-        composeRule.onNodeWithTag("tts-warning").assertIsDisplayed()
-        composeRule.onNodeWithTag("tts-save").assertIsNotEnabled()
+        composeRule.onNodeWithTag("tts-active-vendor").assertTextContains("本地 mili-tts")
+        composeRule.onNodeWithTag("tts-active-model").assertTextContains(TtsModels.MILI_ZH_EN_V03)
+        composeRule.onNodeWithTag("tts-status").assertTextContains("本地离线 · 无需 Key")
+        composeRule.onNodeWithTag("tts-mili-offline").assertIsDisplayed()
+        composeRule.onNodeWithTag("tts-warning").assertDoesNotExist()
+        composeRule.onNodeWithTag("tts-key").assertDoesNotExist()
+        composeRule.onNodeWithTag("tts-clear-key").assertDoesNotExist()
+        composeRule.onNodeWithText("测试本地合成").assertIsDisplayed()
+        composeRule.onNodeWithTag("tts-current-voice").assertTextContains("林溪")
 
         composeRule.onNodeWithTag("tts-service-QWEN").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -69,9 +73,23 @@ class TtsSettingsSectionTest {
         assertEquals(Voices.LONGANHUAN, service.settings.value.voice)
         composeRule.onNodeWithTag("tts-active-vendor").assertTextContains("千问")
         composeRule.onNodeWithTag("tts-active-model").assertTextContains(TtsModels.QWEN_FLASH)
+        composeRule.onNodeWithTag("tts-status").assertTextContains("缺少 Key")
+        composeRule.onNodeWithTag("tts-warning").assertIsDisplayed()
         composeRule.onNodeWithText("千问 API Key").assertIsDisplayed()
         composeRule.onNodeWithTag("tts-current-voice").assertTextContains("龙安欢")
         composeRule.onNodeWithText("自建").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("tts-service-STEPFUN").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(TtsModels.MINI, service.settings.value.ttsModel)
+        assertEquals(Voices.WENROU, service.settings.value.voice)
+        composeRule.onNodeWithText("StepFun API Key").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("tts-service-MILI").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(TtsModels.MILI_ZH_EN_V03, service.settings.value.ttsModel)
+        assertEquals(Voices.LINXI, service.settings.value.voice)
+        composeRule.onNodeWithTag("tts-key").assertDoesNotExist()
     }
 
     @Test
@@ -79,6 +97,8 @@ class TtsSettingsSectionTest {
         val service = FakeReadingService()
         setSection(service)
 
+        composeRule.onNodeWithTag("tts-service-STEPFUN").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("tts-save").assertIsNotEnabled()
         composeRule.onNodeWithTag("tts-key").performTextInput("sk-stepfun-test")
         composeRule.onNodeWithTag("tts-save").assertIsEnabled().performClick()
@@ -102,7 +122,11 @@ class TtsSettingsSectionTest {
     @Test
     fun `clearing a credential asks for confirmation and resets the summary`() {
         val service = FakeReadingService(
-            initialSettings = SettingsState(stepFunKeyConfigured = true),
+            initialSettings = SettingsState(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                stepFunKeyConfigured = true,
+            ),
         )
         setSection(service)
 
@@ -121,20 +145,44 @@ class TtsSettingsSectionTest {
         val service = FakeReadingService()
         setSection(service)
 
-        composeRule.onNodeWithTag("tts-current-voice").assertTextContains("温柔女声")
+        composeRule.onNodeWithTag("tts-current-voice").assertTextContains("林溪")
         composeRule.onNodeWithTag("tts-voice-button").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("voice-option-${Voices.LINJIA}")
+        composeRule.onNodeWithTag("voice-option-${Voices.SUQING}")
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()
 
-        assertEquals(Voices.LINJIA, service.settings.value.voice)
-        composeRule.onNodeWithTag("tts-current-voice").assertTextContains("邻家姐姐")
+        assertEquals(Voices.SUQING, service.settings.value.voice)
+        composeRule.onNodeWithTag("tts-current-voice").assertTextContains("苏晴")
+    }
+
+    @Test
+    fun `local synthesis test button shows success and failure states`() {
+        val service = FakeReadingService()
+        setSection(service)
+
+        service.miliTestResult = TestState.Success("本地合成成功（1.2 秒）")
+        composeRule.onNodeWithTag("tts-test").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tts-test-status")
+            .assertTextContains("本地合成成功", substring = true)
+
+        service.miliTestResult = TestState.Failure("加载本地语音模型失败")
+        composeRule.onNodeWithTag("tts-test").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tts-test-status")
+            .assertTextContains("加载本地语音模型失败", substring = true)
     }
 
     @Test
     fun `test connection shows success and failure states`() {
-        val service = FakeReadingService()
+        val service = FakeReadingService(
+            initialSettings = SettingsState(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                stepFunKeyConfigured = true,
+            ),
+        )
         setSection(service)
 
         service.stepFunTestResult = TestState.Success("连接成功，已合成试听音频")

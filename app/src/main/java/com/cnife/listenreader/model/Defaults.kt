@@ -3,22 +3,26 @@ package com.cnife.listenreader.model
 enum class TtsVendor(val displayName: String) {
     STEPFUN("StepFun"),
     QWEN("千问"),
+    MILI("本地 mili-tts"),
 }
 
 object TtsModels {
     const val MINI = "step-tts-mini"
     const val QWEN_FLASH = "qwen-audio-3.0-tts-flash"
-    const val DEFAULT = MINI
-    val ALL = listOf(MINI, QWEN_FLASH)
+    const val MILI_ZH_EN_V03 = "mili-tts-zh-en-v0.3.0"
+    const val DEFAULT = MILI_ZH_EN_V03
+    val ALL = listOf(MINI, QWEN_FLASH, MILI_ZH_EN_V03)
 
     fun vendorOf(model: String): TtsVendor = when (model) {
         QWEN_FLASH -> TtsVendor.QWEN
+        MILI_ZH_EN_V03 -> TtsVendor.MILI
         else -> TtsVendor.STEPFUN
     }
 
     fun modelFor(vendor: TtsVendor): String = when (vendor) {
         TtsVendor.STEPFUN -> MINI
         TtsVendor.QWEN -> QWEN_FLASH
+        TtsVendor.MILI -> MILI_ZH_EN_V03
     }
 
     fun normalize(model: String?): String =
@@ -39,7 +43,16 @@ object Voices {
     const val LONGANHUAN = "longanhuan_v3.6"
     const val LONGANFENGYUE = "longanfengyue"
     const val LOONGJOHN = "loongjohn"
-    const val DEFAULT = WENROU
+    const val LINXI = "linxi"
+    const val SUQING = "suqing"
+    const val LUCHUAN = "luchuan"
+    const val DEFAULT = LINXI
+
+    val MILI_VOICES: List<VoiceCatalogEntry> = listOf(
+        VoiceCatalogEntry(LINXI, "林溪", "女声 · 中英"),
+        VoiceCatalogEntry(SUQING, "苏晴", "女声 · 中英"),
+        VoiceCatalogEntry(LUCHUAN, "陆川", "男声 · 中英"),
+    )
 
     val STEPFUN_MINI_VOICES: List<VoiceCatalogEntry> = listOf(
         VoiceCatalogEntry(WENROU, "温柔女声", "有声书、情感陪伴"),
@@ -87,12 +100,13 @@ object Voices {
     )
 
     val CATALOG: List<VoiceCatalogEntry> =
-        STEPFUN_MINI_VOICES + QWEN_FLASH_VOICES
+        MILI_VOICES + STEPFUN_MINI_VOICES + QWEN_FLASH_VOICES
     val DISPLAY: Map<String, String> = CATALOG.associate { it.id to it.name }
 
     fun entriesForModel(model: String): List<VoiceCatalogEntry> = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> QWEN_FLASH_VOICES
         TtsVendor.STEPFUN -> STEPFUN_MINI_VOICES
+        TtsVendor.MILI -> MILI_VOICES
     }
 
     fun forModel(model: String): List<String> = entriesForModel(model).map { it.id }
@@ -100,6 +114,7 @@ object Voices {
     fun defaultForModel(model: String): String = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> LONGANHUAN
         TtsVendor.STEPFUN -> WENROU
+        TtsVendor.MILI -> LINXI
     }
 
     fun normalizeForModel(model: String, voice: String?): String {

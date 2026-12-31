@@ -32,6 +32,7 @@ import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.service.ReadingService
 import com.cnife.listenreader.service.SettingsState
+import com.cnife.listenreader.service.TestState
 import com.cnife.listenreader.ui.components.CardDivider
 import com.cnife.listenreader.ui.components.LrCard
 import com.cnife.listenreader.ui.components.QuietAction
@@ -60,6 +61,7 @@ fun TtsSettingsSection(service: ReadingService) {
         onClearCredential = service::clearTtsCredential,
         onTestStepFun = service::testStepFun,
         onTestQwen = service::testQwen,
+        onTestMili = service::testMili,
         onVoiceChange = service::setVoice,
         onPreviewVoice = service::previewVoice,
     )
@@ -75,6 +77,7 @@ internal fun TtsSettingsContent(
     onClearCredential: (TtsVendor) -> Unit,
     onTestStepFun: () -> Unit,
     onTestQwen: () -> Unit,
+    onTestMili: () -> Unit,
     onVoiceChange: (String) -> Unit,
     onPreviewVoice: (String) -> Unit,
 ) {
@@ -87,6 +90,12 @@ internal fun TtsSettingsContent(
     val unsaved = when (vendor) {
         TtsVendor.STEPFUN -> stepFunKeyInput.isNotBlank()
         TtsVendor.QWEN -> qwenKeyInput.isNotBlank()
+        TtsVendor.MILI -> false
+    }
+    val statusText = when {
+        vendor == TtsVendor.MILI -> "本地离线 · 无需 Key"
+        configured -> "已配置"
+        else -> "缺少 Key"
     }
 
     LrCard(
@@ -119,7 +128,7 @@ internal fun TtsSettingsContent(
                 StatusDot(color = if (configured) RuleStrong else StickerOrange)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (configured) "已配置" else "缺少 Key",
+                    text = statusText,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (configured) Meta else Ink,
                     modifier = Modifier.testTag("tts-status"),
@@ -127,7 +136,7 @@ internal fun TtsSettingsContent(
             }
         }
 
-        if (!configured) {
+        if (vendor != TtsVendor.MILI && !configured) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -233,6 +242,26 @@ internal fun TtsSettingsContent(
                 clearConfirmTag = "tts-clear-confirm",
                 clearCancelTag = "tts-clear-cancel",
             )
+
+            TtsVendor.MILI -> Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "内置本地模型，离线朗读无需任何 API Key。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Meta,
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .testTag("tts-mili-offline"),
+                )
+                Row(modifier = Modifier.padding(top = 8.dp)) {
+                    QuietAction(
+                        text = if (state.miliTest is TestState.Running) "测试中…" else "测试本地合成",
+                        onClick = onTestMili,
+                        enabled = state.miliTest !is TestState.Running,
+                        testTag = "tts-test",
+                    )
+                }
+                TestStatus(state.miliTest, testTag = "tts-test-status")
+            }
         }
 
         state.ttsMessage?.let { message ->

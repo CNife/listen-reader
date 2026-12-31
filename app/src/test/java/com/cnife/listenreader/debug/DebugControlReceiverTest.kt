@@ -17,6 +17,7 @@ import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.testing.FakeLibraryStore
 import com.cnife.listenreader.testing.FakeReadingService
 import com.cnife.listenreader.testing.FakeSettingsStore
+import com.cnife.listenreader.testing.fakeMiliSynthesizer
 import com.cnife.listenreader.tts.QwenSpeechSynthesizer
 import com.cnife.listenreader.tts.RoutingSpeechSynthesizer
 import com.cnife.listenreader.tts.StepFunSpeechSynthesizer
@@ -72,6 +73,7 @@ class DebugControlReceiverTest {
         synthesizer = RoutingSpeechSynthesizer(
             stepFun = stepFunSynthesizer,
             qwen = qwenSynthesizer,
+            mili = fakeMiliSynthesizer(cacheDir),
         )
         updateChecker = GitHubReleaseChecker()
     }

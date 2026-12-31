@@ -56,7 +56,7 @@ class TtsLifecycleTest {
         store: FakeLibraryStore,
         synth: FakeSpeechSynthesizer = FakeSpeechSynthesizer(),
         engine: FakePlaybackEngine = FakePlaybackEngine(),
-        appSettings: AppSettings = AppSettings(stepFunKeyConfigured = true),
+        appSettings: AppSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true),
     ): Harness {
         val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
         val settings = FakeSettingsStore(appSettings)
@@ -108,7 +108,7 @@ class TtsLifecycleTest {
         addSegments(store, count = 5)
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 2),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 2),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -137,7 +137,7 @@ class TtsLifecycleTest {
         addSegments(store, count = 5)
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 1),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 1),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -156,7 +156,7 @@ class TtsLifecycleTest {
         val h = harness(
             store = store,
             synth = synth,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 4),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 4),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -184,7 +184,7 @@ class TtsLifecycleTest {
         addSegments(store, count = 6)
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 4),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 4),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -209,7 +209,7 @@ class TtsLifecycleTest {
         val h = harness(
             store = store,
             synth = synth,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 2),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 2),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -235,7 +235,7 @@ class TtsLifecycleTest {
         addSegments(store, count = 5)
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 2),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 2),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -268,7 +268,7 @@ class TtsLifecycleTest {
         val h = harness(
             store = store,
             synth = synth,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 2),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 2),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -304,7 +304,7 @@ class TtsLifecycleTest {
         )
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 0),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 0),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -355,7 +355,7 @@ class TtsLifecycleTest {
         )
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 0),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 0),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -385,7 +385,7 @@ class TtsLifecycleTest {
         addSegments(store, count = 2)
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, qwenKeyConfigured = true, prefetchCount = 0),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, qwenKeyConfigured = true, prefetchCount = 0),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -414,7 +414,7 @@ class TtsLifecycleTest {
         val h = harness(
             store = store,
             synth = synth,
-            appSettings = AppSettings(stepFunKeyConfigured = false, prefetchCount = 2),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = false, prefetchCount = 2),
         )
         advanceUntilIdle()
         h.service.openResource(RESOURCE_ID)
@@ -480,7 +480,7 @@ class TtsLifecycleTest {
 
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, prefetchCount = 0),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, prefetchCount = 0),
         )
         advanceUntilIdle()
         h.service.refreshStorageUsage()
@@ -508,7 +508,7 @@ class TtsLifecycleTest {
         addSegments(store, count = 1)
         val h = harness(
             store = store,
-            appSettings = AppSettings(stepFunKeyConfigured = true, qwenKeyConfigured = true),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = true, qwenKeyConfigured = true),
         )
         advanceUntilIdle()
         h.service.previewVoice(Voices.WENROU)
@@ -542,7 +542,7 @@ class TtsLifecycleTest {
         val h = harness(
             store = store,
             synth = FakeSpeechSynthesizer(),
-            appSettings = AppSettings(stepFunKeyConfigured = false),
+            appSettings = AppSettings(ttsModel = TtsModels.MINI, voice = Voices.WENROU, stepFunKeyConfigured = false),
         )
         advanceUntilIdle()
         h.service.previewVoice(Voices.YUANQI)
@@ -552,6 +552,63 @@ class TtsLifecycleTest {
         assertTrue(h.audition.played.isEmpty())
         val auditionError = h.service.settings.value.auditionError.orEmpty()
         assertTrue(auditionError.contains("StepFun") && auditionError.contains("设置"))
+    }
+
+    @Test
+    fun `mili track synthesizes wav without any api key and plays`() = runTest {
+        val store = newStore()
+        val miliTrack = AudioTrack(TRACK_ID, RESOURCE_ID, TtsModels.MILI_ZH_EN_V03, Voices.LINXI, 1L)
+        addSegments(store, count = 2, tracks = listOf(miliTrack))
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MILI_ZH_EN_V03,
+                voice = Voices.LINXI,
+                stepFunKeyConfigured = false,
+                qwenKeyConfigured = false,
+                prefetchCount = 0,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+
+        val player = h.service.player.value
+        assertNull(player.error)
+        assertTrue(player.isPlaying)
+        assertEquals(ClipStatus.READY, player.segments[0].status)
+        assertEquals(1, h.synth.calls.size)
+        assertEquals(TtsModels.MILI_ZH_EN_V03, h.synth.calls.single().model)
+        assertEquals(Voices.LINXI, h.synth.calls.single().voice)
+        assertTrue(h.synth.calls.single().destination.name.endsWith(".wav"))
+        assertTrue(h.engine.events.contains("play"))
+    }
+
+    @Test
+    fun `mili preview voice needs no key and uses a wav cache file`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 1)
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MILI_ZH_EN_V03,
+                voice = Voices.LINXI,
+                stepFunKeyConfigured = false,
+                qwenKeyConfigured = false,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.previewVoice(Voices.SUQING)
+        advanceUntilIdle()
+
+        assertEquals(1, h.synth.calls.size)
+        val expected = File(h.previewDir, "${TtsModels.MILI_ZH_EN_V03}_${Voices.SUQING}.wav")
+        assertEquals(expected.absolutePath, h.synth.calls.single().destination.absolutePath)
+        assertEquals(expected.absolutePath, h.audition.played.single().absolutePath)
+        assertTrue(expected.isFile)
+        assertNull(h.service.settings.value.auditionError)
     }
 
     private fun writeBytes(file: File, bytes: Int) {

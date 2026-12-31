@@ -11,7 +11,7 @@ ael.Requirement("local_capture_library") {
 ael.Requirement("llm_script_cleaning") {
     title = "Clean scripts with optional LLM"
     statement = "Optional OpenAI-compatible LLM cleaning turns captured text into speech-friendly Segments while deterministic rule segmentation remains available."
-    description = "L2 chunks Markdown by heading and paragraph under 8000 characters per request, validates strict JSON segments, retries once, and falls back to rule segmentation with a readable error."
+    description = "L2 sends numbered Markdown blocks within 8000 characters per batch, validates strict JSON selections, and segments retained source text locally. Invalid selections retry once before rule fallback with a readable error."
 }
 
 ael.Requirement("byok_tts_playback") {
@@ -517,8 +517,8 @@ ael.Operation(ref.component("script_cleaning"), "segment_with_rules") {
 
 ael.Operation(ref.component("script_cleaning"), "clean_markdown") {
     title = "Clean Markdown with LLM"
-    statement = "Chunks Markdown under 8000 characters, requests strict JSON segments, retries once on invalid output, and returns validated drafts."
-    description = "Chunks Markdown by heading and paragraph under 8000 characters and requires {\"segments\":[{\"text\":\"...\",\"kind\":\"heading|paragraph|quote\"}]}; invalid JSON or missing fields retry once and then fall back to rule segmentation. OpenAiCompatibleClient owns HTTP and error mapping while LlmScriptCleaner owns prompt, chunking, and parsing; endpoints trim trailing slashes with blank falling back to the default OpenRouter endpoint; logs record method and status only."
+    statement = "Batches numbered source blocks within 8000 characters, requests strict JSON block selections, retries once on invalid output, and returns locally segmented drafts."
+    description = "LlmScriptCleaner requests up to 8192 output tokens. Each batch numbers nonblank lines from zero and requires drop, headings, quotes and clean. Only in-range, nonconflicting indices and deletion-only local edits are accepted. RuleSegmenter splits retained blocks in source order. Empty output or removing over 70% of more than 300 source characters across all batches triggers rule fallback. OpenAiCompatibleClient owns HTTP and error mapping; endpoints trim trailing slashes with blank falling back to the default OpenRouter endpoint; logs record method and status only."
     satisfies = [ref.requirement("llm_script_cleaning")]
     errors = {
         empty = "Empty input fails without calling the LLM."
@@ -706,11 +706,12 @@ ael.Decision("encrypted_keystore_credentials") {
 ael.Decision("llm_cleaning_with_rule_fallback") {
     title = "Optional LLM cleaning with rule fallback"
     statement = "LLM script cleaning is optional and always paired with deterministic rule segmentation fallback when credentials are absent or cleaning fails."
-    description = "OpenAiCompatibleClient owns HTTP and error mapping while LlmScriptCleaner owns prompt assembly, heading and paragraph chunking under 8000 characters, and strict JSON parsing of segments with heading, paragraph, or quote kinds; invalid JSON or missing fields retry once and then fall back to rule segmentation. Endpoints trim trailing slashes and blank endpoints fall back to the default OpenRouter endpoint, and logs record method and status only."
+    description = "OpenAiCompatibleClient owns HTTP and error mapping while LlmScriptCleaner owns bounded batch assembly, validation of block indices and deletion-only edits, and local segmentation through RuleSegmenter. Invalid JSON or missing fields retry once and then fall back to rule segmentation. Endpoints trim trailing slashes and blank endpoints fall back to the default OpenRouter endpoint, and logs record method and status only."
     rationale = "Keeps capture usable without any LLM configuration while still improving speech segmentation when an OpenAI-compatible service is available."
     rejected_alternatives = {
         llm_required = "Blocks capture and playback entirely when users have no LLM key or network."
         on_device_llm = "Adds large model packaging and device performance constraints for a cleaning step that rules handle acceptably."
+        full_text_rewrite = "Returning every Segment through the model increases output cost and lets unintended paraphrases or omissions replace the source."
     }
     governs = [ref.component("script_cleaning"), ref.component("reading_service"), ref.component("script_cleaning").operation("clean_markdown")]
 }

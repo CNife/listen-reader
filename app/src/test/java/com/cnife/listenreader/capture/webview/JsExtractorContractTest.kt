@@ -53,6 +53,66 @@ class JsExtractorContractTest {
     }
 
     @Test
+    fun zhihuAnswerTemplate_reportsMissingTargetInsteadOfSavingAnotherAnswer() {
+        for (fixture in listOf("zhihu-answer.html", "zhihu-unidentified.html")) {
+            withSession(fixture, "https://www.zhihu.com/question/12/answer/99") { session ->
+                val response = session.exchange(buildJsonObject { put("op", "extract") })
+                assertFalse(response.boolean("ok"))
+                assertTrue(response.string("error").contains("未找到链接对应的知乎回答"))
+            }
+        }
+    }
+
+    @Test
+    fun zhihuAnswerTemplate_followsTheLinkedAnswerWhenOrderChanges() {
+        withSession("zhihu-answer.html", "https://www.zhihu.com/question/12/answer/33?share=1") { session ->
+            val result = session.extract()
+            assertEquals("template:知乎回答", result.string("extractor"))
+            assertTrue(result.string("markdown").contains("另一条回答"))
+            assertFalse(result.string("markdown").contains("每天固定的通勤时间"))
+        }
+    }
+
+    @Test
+    fun xueqiuTemplate_keepsArticleWithoutUserCardAndComments() {
+        withSession("xueqiu.html", "https://xueqiu.com/123/456") { session ->
+            val result = session.extract()
+            assertEquals("template:雪球", result.string("extractor"))
+            assertEquals("现金流与利润", result.string("title"))
+            val markdown = result.string("markdown")
+            assertTrue(markdown.contains("经营活动产生的现金流"))
+            assertFalse(markdown.contains("加入交流群"))
+            assertFalse(markdown.contains("查看全部评论"))
+        }
+    }
+
+    @Test
+    fun zhihuAnswerTemplate_selectsOnlyTheCurrentAnswer() {
+        withSession("zhihu-answer.html", "https://www.zhihu.com/question/12/answer/34") { session ->
+            val result = session.extract()
+            assertEquals("template:知乎回答", result.string("extractor"))
+            assertEquals("怎么看待通勤阅读？", result.string("title"))
+            val markdown = result.string("markdown")
+            assertTrue(markdown.contains("每天固定的通勤时间"))
+            assertFalse(markdown.contains("编辑于"))
+            assertFalse(markdown.contains("另一条回答"))
+        }
+    }
+
+    @Test
+    fun zhihuColumnTemplate_preservesTextWithoutAuthorOrActions() {
+        withSession("zhihu-column.html", "https://zhuanlan.zhihu.com/p/123") { session ->
+            val result = session.extract()
+            assertEquals("template:知乎专栏", result.string("extractor"))
+            assertEquals("从纸书到朗读", result.string("title"))
+            val markdown = result.string("markdown")
+            assertTrue(markdown.contains("无障碍阅读"))
+            assertFalse(markdown.contains("作者名片"))
+            assertFalse(markdown.contains("赞同"))
+        }
+    }
+
+    @Test
     fun wechatTemplate_revealsHiddenContentAndStripsNoise() {
         withSession("wechat-article.html", "https://mp.weixin.qq.com/s/demo") { session ->
             val l1 = session.extract()
@@ -309,6 +369,12 @@ class JsExtractorContractTest {
         private val executor = Executors.newSingleThreadExecutor()
 
         fun call(command: JsonObject): JsonObject {
+            val response = exchange(command)
+            assertTrue("Node 宿主执行失败：$response", response["ok"]!!.jsonPrimitive.boolean)
+            return response
+        }
+
+        fun exchange(command: JsonObject): JsonObject {
             writer.write(command.toString())
             writer.newLine()
             writer.flush()
@@ -323,9 +389,7 @@ class JsExtractorContractTest {
             val response = line ?: throw AssertionError(
                 "Node 宿主提前退出（命令：$command）：${stderrText()}",
             )
-            val parsed = Json.parseToJsonElement(response).jsonObject
-            assertTrue("Node 宿主执行失败：$response", parsed["ok"]!!.jsonPrimitive.boolean)
-            return parsed
+            return Json.parseToJsonElement(response).jsonObject
         }
 
         private fun stderrText(): String =

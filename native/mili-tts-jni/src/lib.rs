@@ -422,10 +422,12 @@ mod tests {
         let second = vec![0.25f32; 240];
         append_with_rest(&mut audio, &first, 0.5, 24000, 240);
         let first_len = audio.len();
-        append_with_rest(&mut audio, &second, 0.0, 24000, 240);
+        append_with_rest(&mut audio, &second, 0.25, 24000, 240);
         assert_eq!(first_len, 240 + 12000);
-        assert_eq!(audio.len(), first_len + 240);
+        let second_len = first_len + 240 + 6000;
+        assert_eq!(audio.len(), second_len);
         assert!(audio[240..first_len].iter().all(|sample| *sample == 0.0));
         assert_eq!(audio[first_len], 0.25);
+        assert!(audio[first_len + 240..second_len].iter().all(|sample| *sample == 0.0));
     }
 }

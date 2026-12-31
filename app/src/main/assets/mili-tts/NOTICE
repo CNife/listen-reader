@@ -17,9 +17,9 @@ Upstream and third-party notices:
 
 2. Mandarin text segmentation, pinyin lexicons, and Traditional-to-Simplified tables
    bundled in zh_frontend:
-   - jieba-rs and jieba dictionary (MIT License)
+   - jieba-rs and jieba dictionary (MIT License; see licenses/jieba-rs.txt)
      https://github.com/messense/jieba-rs
-   - mozillazg/pinyin-data and mozillazg/phrase-pinyin-data (MIT License)
+   - mozillazg/pinyin-data and mozillazg/phrase-pinyin-data (MIT License; see licenses/pinyin-data.txt and licenses/phrase-pinyin-data.txt)
      https://github.com/mozillazg/pinyin-data
      https://github.com/mozillazg/phrase-pinyin-data
    - BYVoid/OpenCC TSCharacters and TSPhrases (Apache License 2.0)

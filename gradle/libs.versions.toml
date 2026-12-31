@@ -20,7 +20,7 @@ androidxTestCore = "1.6.1"
 espresso = "3.6.1"
 robolectric = "4.14.1"
 roborazzi = "1.36.0"
-commonmark = "0.21.0"
+commonmark = "0.33.0"
 juniversalchardet = "2.5.2"
 
 [libraries]

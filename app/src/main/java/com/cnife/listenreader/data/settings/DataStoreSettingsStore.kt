@@ -19,6 +19,7 @@ import com.cnife.listenreader.service.ports.RemoteRelease
 import com.cnife.listenreader.service.ports.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by
@@ -29,7 +30,20 @@ class DataStoreSettingsStore(
     private val keyStore: EncryptedKeyStore = EncryptedKeyStore(),
 ) : SettingsStore {
 
-    override val settings: Flow<AppSettings> = dataStore.data.map { it.toAppSettings(keyStore) }
+    override val settings: Flow<AppSettings> = flow {
+        migrateLegacyTtsDefaults()
+        dataStore.data.map { it.toAppSettings(keyStore) }.collect { emit(it) }
+    }
+
+    private suspend fun migrateLegacyTtsDefaults() {
+        dataStore.edit { prefs ->
+            if (prefs[Keys.MILI_DEFAULT_MIGRATED] != true) {
+                prefs[Keys.TTS_MODEL] = TtsModels.MILI_ZH_EN_V03
+                prefs[Keys.VOICE] = Voices.LINXI
+                prefs[Keys.MILI_DEFAULT_MIGRATED] = true
+            }
+        }
+    }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.THEME] = mode.name }
@@ -142,6 +156,7 @@ private object Keys {
     val RELEASE_URL = stringPreferencesKey("knownReleaseUrl")
     val RELEASE_NOTES = stringPreferencesKey("knownReleaseNotes")
     val IGNORED_UPDATE_VERSION = stringPreferencesKey("ignoredUpdateVersion")
+    val MILI_DEFAULT_MIGRATED = booleanPreferencesKey("ttsMiliDefaultMigratedV1")
 }
 
 private fun Preferences.toAppSettings(keyStore: EncryptedKeyStore): AppSettings {

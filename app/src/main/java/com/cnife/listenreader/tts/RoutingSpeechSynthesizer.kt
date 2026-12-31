@@ -10,6 +10,7 @@ import java.io.File
 class RoutingSpeechSynthesizer(
     val stepFun: StepFunSpeechSynthesizer,
     val qwen: QwenSpeechSynthesizer,
+    val mili: MiliSpeechSynthesizer,
 ) : SpeechSynthesizer {
 
     override suspend fun synthesize(
@@ -26,5 +27,6 @@ class RoutingSpeechSynthesizer(
     private fun delegateFor(model: String): SpeechSynthesizer = when (TtsModels.vendorOf(model)) {
         TtsVendor.QWEN -> qwen
         TtsVendor.STEPFUN -> stepFun
+        TtsVendor.MILI -> mili
     }
 }

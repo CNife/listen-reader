@@ -28,7 +28,7 @@ interface LibraryStore {
     suspend fun createTrack(track: AudioTrack)
     suspend fun upsertClip(clip: AudioClip)
     suspend fun deleteResource(resourceId: String)
-    fun audioFile(resourceId: String, trackId: String, segmentIndex: Int): File
+    fun audioFile(resourceId: String, trackId: String, segmentIndex: Int, model: String? = null): File
     suspend fun deleteUnusedTracks(): Long
     suspend fun lastOpenedResourceId(): String?
     fun saveLastOpenedResourceId(resourceId: String?)

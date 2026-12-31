@@ -14,6 +14,8 @@ import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.ThemeMode
+import com.cnife.listenreader.model.TtsModels
+import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.service.StorageUsage
 import com.cnife.listenreader.service.ports.AppSettings
 import com.cnife.listenreader.service.ports.AuditionPlayer
@@ -35,6 +37,9 @@ import com.cnife.listenreader.service.ports.TtsPriority
 import com.cnife.listenreader.service.ports.TimeProvider
 import com.cnife.listenreader.service.ports.UpdateCheckException
 import com.cnife.listenreader.service.ports.UpdateChecker
+import com.cnife.listenreader.tts.MiliModelSource
+import com.cnife.listenreader.tts.MiliSpeechSynthesizer
+import com.cnife.listenreader.tts.MiliTtsEngine
 import com.cnife.listenreader.tts.SpeechException
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -173,8 +178,14 @@ class FakeLibraryStore(
         items.update { current -> current.filterNot { it.id == resourceId } }
     }
 
-    override fun audioFile(resourceId: String, trackId: String, segmentIndex: Int): File =
-        File(audioRoot, "$resourceId/$trackId/$segmentIndex.mp3")
+    override fun audioFile(resourceId: String, trackId: String, segmentIndex: Int, model: String?): File {
+        val directory = File(audioRoot, "$resourceId/$trackId")
+        val preferred = if (model != null && TtsModels.vendorOf(model) == TtsVendor.MILI) "wav" else "mp3"
+        val preferredFile = File(directory, "$segmentIndex.$preferred")
+        if (preferredFile.exists()) return preferredFile
+        val alternativeFile = File(directory, "$segmentIndex." + if (preferred == "wav") "mp3" else "wav")
+        return if (alternativeFile.exists()) alternativeFile else preferredFile
+    }
 
     val deletedTrackIds = mutableListOf<String>()
 
@@ -561,4 +572,68 @@ fun testClip(
     durationMs = durationMs,
     status = status,
     error = null,
+)
+
+class FakeMiliTtsEngine(
+    var samples: FloatArray = FloatArray(2400) { 0.25f },
+    var sampleRateValue: Int = 24000,
+) : MiliTtsEngine {
+    data class SynthCall(val text: String, val adapter: Int, val speed: Float, val seed: Int)
+
+    val yomiLoads = mutableListOf<ByteArray>()
+    val trunkLoads = mutableListOf<ByteArray>()
+    val adapterLoads = mutableListOf<ByteArray>()
+    val synthCalls = mutableListOf<SynthCall>()
+    var failure: Throwable? = null
+    var closed = false
+
+    override fun loadYomi(bytes: ByteArray) {
+        yomiLoads += bytes
+        failure?.let { throw it }
+    }
+
+    override fun loadTrunk(bytes: ByteArray) {
+        trunkLoads += bytes
+        failure?.let { throw it }
+    }
+
+    override fun loadAdapter(bytes: ByteArray): Int {
+        adapterLoads += bytes
+        failure?.let { throw it }
+        return adapterLoads.lastIndex
+    }
+
+    override fun synthesize(text: String, adapter: Int, speed: Float, seed: Int): FloatArray {
+        synthCalls += SynthCall(text, adapter, speed, seed)
+        failure?.let { throw it }
+        return samples
+    }
+
+    override fun sampleRate(): Int = sampleRateValue
+
+    override fun close() {
+        closed = true
+    }
+}
+
+class FakeMiliModelSource(
+    private val files: Map<String, ByteArray> = emptyMap(),
+) : MiliModelSource {
+    val reads = mutableListOf<String>()
+
+    override fun read(fileName: String): ByteArray {
+        reads += fileName
+        return files[fileName] ?: ByteArray(8) { fileName.length.toByte() }
+    }
+}
+
+fun fakeMiliSynthesizer(
+    cacheDir: File,
+    engine: FakeMiliTtsEngine = FakeMiliTtsEngine(),
+    models: FakeMiliModelSource = FakeMiliModelSource(),
+): MiliSpeechSynthesizer = MiliSpeechSynthesizer(
+    engine = engine,
+    models = models,
+    cacheDir = cacheDir,
+    log = {},
 )

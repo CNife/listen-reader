@@ -5,8 +5,11 @@
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
           "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
         },
+        "app/src/test/java/com/cnife/listenreader/tts/MiliSpeechSynthesizerTest.kt": {
+          "content_hash": "4e573ffd062643482f7ff04635b4d587173c7bb1ccd2b81b6f4b791b7ca19649"
+        },
         "app/src/test/java/com/cnife/listenreader/tts/QwenSpeechSynthesizerTest.kt": {
-          "content_hash": "9fae3ba47886b6ab80f04c135735889240721d6f4a55fc8d2830bd3e0eff8292"
+          "content_hash": "ad624c2f44e9807e10cad5597c4a82703e0744fae1aa8684dfba0c4a43157e04"
         },
         "app/src/test/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizerTest.kt": {
           "content_hash": "a6576d6ccf6b93dbc7d84c809a2add94b098651a6d4ca5d66e6e557f2371abf1"
@@ -19,7 +22,7 @@
           "content_hash": "47459aa03a94ef549d79e875300265785caecd8b8bba2fa663da3bd26caa8b36"
         },
         "app/src/test/java/com/cnife/listenreader/debug/DebugControlReceiverTest.kt": {
-          "content_hash": "f268ba51cb49ed9e7f1fa7819a7f503d9af2dc8fe28f6d47b3970151eb31aa0b"
+          "content_hash": "b6a0ab542c7b6e26b1edacd74b0f77c9f210bf03ee365e57e1cfccb85759b46e"
         }
       }
     },
@@ -73,7 +76,7 @@
     "invariant.cached_audio_plays_offline": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/data/library/RoomLibraryStoreTest.kt": {
-          "content_hash": "42c43c15624f241c06cf3420a3738a7b9726b9795b14989cc93c35f6f28df5df"
+          "content_hash": "ab903d8a6637b5dea117a9c35f0637958adb817c22cd28fdd0a456b97f8fc082"
         },
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
           "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
@@ -110,7 +113,7 @@
     "invariant.secrets_encrypted_and_unlogged": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/data/settings/DataStoreSettingsStoreTest.kt": {
-          "content_hash": "7143b9e391a62c1f7a19ba48e5d30b339881f1c6475d9db3b02fe04a3044f807"
+          "content_hash": "a630825e1b5d9243bba7f702ebea7015e7abb300b35d0ff681730b53ff74333c"
         },
         "app/src/test/java/com/cnife/listenreader/service/DefaultReadingServiceTest.kt": {
           "content_hash": "4e553e260b0513062e61445f97838ab9eed04e374bdaf413f6b9bd3bfd356c9f"
@@ -123,7 +126,7 @@
           "content_hash": "a6aa4dde254a4747006c857ca0468d35e970f7ab757e99dc13d67af07f75e5df"
         },
         "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
-          "content_hash": "c0f0a95c89ea6d9e8ecdf0d81856929af2ad33b2fd6477f9626f5cee6c9e1e38"
+          "content_hash": "cdc89f5589304c1e879edacb70d75f5600689773fc2dd93a18f456dc57b639e6"
         }
       }
     },
@@ -143,7 +146,7 @@
           "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
         },
         "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
-          "content_hash": "c0f0a95c89ea6d9e8ecdf0d81856929af2ad33b2fd6477f9626f5cee6c9e1e38"
+          "content_hash": "cdc89f5589304c1e879edacb70d75f5600689773fc2dd93a18f456dc57b639e6"
         },
         "app/src/test/java/com/cnife/listenreader/service/UrlCaptureFlowTest.kt": {
           "content_hash": "79bb5aea8c3e6eb7a9c4f5cffb627cddaeadb672c5ec6115c4bf7cfead703ec6"
@@ -160,7 +163,7 @@
     "decision.notion_design_language": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/ui/UiSnapshotTest.kt": {
-          "content_hash": "f4f053d746c3ade3b9e4d5cb11a34510221fe8276bc80b3596c040fdb24c5831"
+          "content_hash": "5cc9075c782592c273fc478ba0398b15901fb2d1ddd83c815e29f3d592742409"
         }
       }
     }

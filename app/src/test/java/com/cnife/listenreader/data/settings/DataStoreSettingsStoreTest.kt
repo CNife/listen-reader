@@ -3,6 +3,7 @@ package com.cnife.listenreader.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,7 @@ import com.cnife.listenreader.service.ports.RemoteRelease
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -33,7 +35,7 @@ class DataStoreSettingsStoreTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var dataStore: DataStore<Preferences>
     private lateinit var store: DataStoreSettingsStore
     private val encryptor = ReversibleEncryptor()
@@ -52,13 +54,21 @@ class DataStoreSettingsStoreTest {
         return store
     }
 
+    private suspend fun reopen(file: File): DataStoreSettingsStore {
+        val job = dataStoreScope.coroutineContext[Job]
+        dataStoreScope.cancel()
+        job?.join()
+        dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        return createStore(file)
+    }
+
     @Test
     fun `defaults match the product baseline`() = runBlocking {
         val settings = createStore(tempFolder.newFile("settings.preferences_pb")).settings.first()
 
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(TtsModels.MINI, settings.ttsModel)
-        assertEquals(Voices.WENROU, settings.voice)
+        assertEquals(TtsModels.MILI_ZH_EN_V03, settings.ttsModel)
+        assertEquals(Voices.LINXI, settings.voice)
         assertEquals(6, settings.prefetchCount)
         assertEquals(1.0f, settings.playbackSpeed)
         assertFalse(settings.stepFunKeyConfigured)
@@ -70,6 +80,7 @@ class DataStoreSettingsStoreTest {
     fun `values survive and are clamped to supported ranges`() = runBlocking {
         val file = tempFolder.newFile("settings2.preferences_pb")
         createStore(file)
+        store.settings.first()
 
         store.setThemeMode(ThemeMode.DARK)
         store.setTtsModel(TtsModels.MINI)
@@ -116,11 +127,45 @@ class DataStoreSettingsStoreTest {
     }
 
     @Test
-    fun `legacy self service settings normalize to stepfun defaults`() = runBlocking {
+    fun `one-time migration switches legacy users to mili linxi and keeps keys`() = runBlocking {
         val file = tempFolder.newFile("legacy_self.preferences_pb")
         createStore(file)
         dataStore.edit { prefs ->
+            prefs[stringPreferencesKey("ttsModel")] = TtsModels.MINI
+            prefs[stringPreferencesKey("voice")] = Voices.WENROU
+            prefs[stringPreferencesKey("stepFunKeyEncrypted")] = "enc:legacy-stepfun-key"
+            prefs[stringPreferencesKey("qwenKeyEncrypted")] = "enc:legacy-qwen-key"
+            prefs[stringPreferencesKey("llmKeyEncrypted")] = "enc:legacy-llm-key"
+        }
+
+        val migrated = store.settings.first()
+        assertEquals(TtsModels.MILI_ZH_EN_V03, migrated.ttsModel)
+        assertEquals(Voices.LINXI, migrated.voice)
+        assertTrue(migrated.stepFunKeyConfigured)
+        assertTrue(migrated.qwenKeyConfigured)
+        assertTrue(migrated.llmKeyConfigured)
+        assertEquals("legacy-stepfun-key", store.stepFunKey())
+        assertEquals("legacy-qwen-key", store.qwenKey())
+
+        store.setTtsModel(TtsModels.MINI)
+        store.setVoice(Voices.WENROU)
+        val reopened = reopen(file)
+        val afterManualSwitch = reopened.settings.first()
+        assertEquals(TtsModels.MINI, afterManualSwitch.ttsModel)
+        assertEquals(Voices.WENROU, afterManualSwitch.voice)
+        assertTrue(afterManualSwitch.stepFunKeyConfigured)
+        assertTrue(afterManualSwitch.qwenKeyConfigured)
+    }
+
+    @Test
+    fun `legacy voices and models are normalized after migration`() = runBlocking {
+        val file = tempFolder.newFile("legacy_voices.preferences_pb")
+        createStore(file)
+        store.settings.first()
+        dataStore.edit { prefs ->
+            prefs[booleanPreferencesKey("ttsMiliDefaultMigratedV1")] = true
             prefs[stringPreferencesKey("ttsModel")] = "self-qwen3-tts"
+            prefs[stringPreferencesKey("voice")] = "serena"
             prefs[stringPreferencesKey("selfEndpoint")] = "https://tts-server.cnife.cn"
             prefs[stringPreferencesKey("selfKeyEncrypted")] = "enc:legacy-self-key"
         }
@@ -141,25 +186,19 @@ class DataStoreSettingsStoreTest {
                 prefs[stringPreferencesKey("voice")] = legacyVoice
             }
             val migrated = store.settings.first()
-            assertEquals(TtsModels.MINI, migrated.ttsModel)
-            assertEquals(Voices.WENROU, migrated.voice)
+            assertEquals(TtsModels.MILI_ZH_EN_V03, migrated.ttsModel)
+            assertEquals(Voices.LINXI, migrated.voice)
             assertFalse(migrated.stepFunKeyConfigured)
             assertFalse(migrated.llmKeyConfigured)
         }
-    }
 
-    @Test
-    fun `legacy model and mismatched voice are normalized on read`() = runBlocking {
-        val file = tempFolder.newFile("settings_legacy.preferences_pb")
-        createStore(file)
         dataStore.edit { prefs ->
             prefs[stringPreferencesKey("ttsModel")] = "stepaudio-3-tts"
             prefs[stringPreferencesKey("voice")] = Voices.LONGANHUAN
         }
-
-        val migrated = store.settings.first()
-        assertEquals(TtsModels.MINI, migrated.ttsModel)
-        assertEquals(Voices.WENROU, migrated.voice)
+        val normalized = store.settings.first()
+        assertEquals(TtsModels.MILI_ZH_EN_V03, normalized.ttsModel)
+        assertEquals(Voices.LINXI, normalized.voice)
 
         store.setTtsModel(TtsModels.QWEN_FLASH)
         val qwenSettings = store.settings.first()

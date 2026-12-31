@@ -15,6 +15,8 @@ import com.cnife.listenreader.model.Resource
 import com.cnife.listenreader.model.Segment
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SourceKind
+import com.cnife.listenreader.model.TtsModels
+import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.service.StorageUsage
 import com.cnife.listenreader.service.ports.LibraryStore
 import com.cnife.listenreader.service.ports.SettingsStore
@@ -145,8 +147,14 @@ class RoomLibraryStore(
         }
     }
 
-    override fun audioFile(resourceId: String, trackId: String, segmentIndex: Int): File =
-        File(audioRoot, "$resourceId/$trackId/$segmentIndex.mp3")
+    override fun audioFile(resourceId: String, trackId: String, segmentIndex: Int, model: String?): File {
+        val directory = File(audioRoot, "$resourceId/$trackId")
+        val preferred = if (model != null && TtsModels.vendorOf(model) == TtsVendor.MILI) "wav" else "mp3"
+        val preferredFile = File(directory, "$segmentIndex.$preferred")
+        if (preferredFile.exists()) return preferredFile
+        val alternativeFile = File(directory, "$segmentIndex." + if (preferred == "wav") "mp3" else "wav")
+        return if (alternativeFile.exists()) alternativeFile else preferredFile
+    }
 
     fun snapshotFile(resourceId: String): File = File(snapshotRoot, "$resourceId.md")
 

@@ -282,6 +282,8 @@ class UiSnapshotTest {
         render(
             FakeReadingService(
                 initialSettings = SettingsState(
+                    ttsModel = TtsModels.MINI,
+                    voice = Voices.WENROU,
                     prefetchCount = 6,
                     stepFunKeyConfigured = true,
                     llmKeyConfigured = true,
@@ -300,6 +302,8 @@ class UiSnapshotTest {
             FakeReadingService(
                 initialSettings = SettingsState(
                     themeMode = ThemeMode.DARK,
+                    ttsModel = TtsModels.MINI,
+                    voice = Voices.WENROU,
                     prefetchCount = 6,
                     stepFunKeyConfigured = true,
                     llmKeyConfigured = true,
@@ -315,7 +319,14 @@ class UiSnapshotTest {
 
     @Test
     fun snapshot_settingsMissingKey() {
-        render(FakeReadingService())
+        render(
+            FakeReadingService(
+                initialSettings = SettingsState(
+                    ttsModel = TtsModels.MINI,
+                    voice = Voices.WENROU,
+                ),
+            ),
+        )
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
         captureSnapshot("settings-missing-key")
@@ -337,6 +348,14 @@ class UiSnapshotTest {
         composeRule.onNodeWithContentDescription("设置").performClick()
         composeRule.waitForIdle()
         captureSnapshot("settings-qwen")
+    }
+
+    @Test
+    fun snapshot_settingsMili() {
+        render(FakeReadingService())
+        composeRule.onNodeWithContentDescription("设置").performClick()
+        composeRule.waitForIdle()
+        captureSnapshot("settings-mili")
     }
 
     @Test
@@ -463,6 +482,8 @@ class UiSnapshotTest {
         renderFontScale(
             FakeReadingService(
                 initialSettings = SettingsState(
+                    ttsModel = TtsModels.MINI,
+                    voice = Voices.WENROU,
                     prefetchCount = 4,
                     stepFunKeyConfigured = true,
                     llmKeyConfigured = true,

@@ -1,0 +1,25 @@
+[package]
+name = "mili-tts-jni"
+version = "0.3.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "mili_tts_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+zh_frontend = { path = "vendor/zh_frontend", features = ["neural-yomi"] }
+en_frontend = { path = "vendor/en_frontend" }
+chibi-core = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373" }
+chibi-tts = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373" }
+jni = "0.21"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"

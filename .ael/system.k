@@ -16,8 +16,8 @@ ael.Requirement("llm_script_cleaning") {
 
 ael.Requirement("byok_tts_playback") {
     title = "Synthesize and play speech"
-    statement = "Users configure their own TTS providers locally and play cached Segment audio continuously in the background through Media3."
-    description = "StepFun and Qwen are selectable vendors; voice selection normalizes to the target model, clip audio is cached per track and Segment, and background playback supports sleep timer, speed, and follow scrolling."
+    statement = "Users read cached Segment audio continuously in the background through Media3, with bundled local mili-tts as the default synthesizer and optional StepFun or Qwen BYOK vendors."
+    description = "mili-tts v0.3.0 runs on-device from bundled Q8_0 assets with linxi, suqing, and luchuan voices and a one-time migration from legacy TTS settings that keeps existing API keys; StepFun and Qwen remain selectable. Voice selection normalizes to the target model, clip audio is cached per track and Segment, and background playback supports sleep timer, speed, and follow scrolling."
 }
 
 ael.Requirement("update_notification") {
@@ -280,9 +280,10 @@ ael.Component("script_cleaning") {
 ael.Component("tts_synthesis") {
     runtime = "in_process_service"
     title = "TTS synthesis vendors"
-    statement = "Routes synthesis by vendor model to StepFun or Qwen implementations with atomic file writes and retries."
+    statement = "Routes synthesis by vendor model to on-device mili-tts, StepFun, or Qwen implementations with atomic file writes and retries."
     uses = [
         ael.Use(ref.component("tts_providers")) { purpose = "Calls vendor TTS HTTP APIs for synthesis and connection tests." }
+        ael.Use(ref.component("android_runtime")) { purpose = "Loads the bundled mili-tts JNI library and reads model assets through AssetManager." }
     ]
     forbids = [
         ael.Forbid(ref.component("android_shell")) { reason = "Synthesis providers stay independent of UI state." }
@@ -528,8 +529,8 @@ ael.Operation(ref.component("script_cleaning"), "clean_markdown") {
 
 ael.Operation(ref.component("tts_synthesis"), "synthesize_segment") {
     title = "Synthesize one Segment"
-    statement = "Routes the model to its vendor synthesizer and writes downloaded or decoded audio atomically to the destination file."
-    description = "StepFun and Qwen use non-streaming requests: 2xx writes <destination>.tmp and renames atomically; 429, 5xx, timeouts, and IO failures retry twice with exponential backoff while other 4xx fail immediately; logs record status codes and retry counts without keys or bodies. Qwen prefers Base64 output.audio.data and otherwise downloads output.audio.url, upgrading non-loopback http:// to https:// for Android release cleartext policy. Unreadable clip duration throws a retryable SpeechException instead of returning zero."
+    statement = "Routes the model to its vendor synthesizer and writes decoded or downloaded audio atomically to the destination file."
+    description = "mili-tts loads bundled Q8_0 yomi, trunk, and voice adapter bytes through AssetManager on first use, hot-switches adapters per voice, synthesizes 24 kHz f32 PCM concatenated across bilingual sentences, and writes 16-bit mono WAV atomically; unsupported voices and native failures surface as SpeechException. StepFun and Qwen use non-streaming requests: 2xx writes <destination>.tmp and renames atomically; 429, 5xx, timeouts, and IO failures retry twice with exponential backoff while other 4xx fail immediately; logs record status codes and retry counts without keys or bodies. Qwen prefers Base64 output.audio.data and otherwise downloads output.audio.url, upgrading non-loopback http:// to https:// for Android release cleartext policy. Unreadable clip duration throws a retryable SpeechException instead of returning zero."
     satisfies = [ref.requirement("byok_tts_playback")]
     errors = {
         missing_key = "Missing credentials fail before any network call."
@@ -681,8 +682,8 @@ ael.Decision("single_state_orchestration") {
 
 ael.Decision("local_first_byok") {
     title = "Local-first BYOK architecture"
-    statement = "The app keeps all content, audio, and settings on-device and lets users supply their own LLM and TTS credentials."
-    rationale = "Removes server infrastructure and account custody while keeping reading history, snapshots, and cached speech usable offline."
+    statement = "The app keeps all content, audio, and settings on-device, ships a local mili-tts synthesizer by default, and lets users optionally supply their own LLM and cloud TTS credentials."
+    rationale = "Removes server infrastructure, account custody, and mandatory API keys while keeping reading history, snapshots, and cached speech usable offline."
     rejected_alternatives = {
         hosted_backend = "Adds account systems, server storage, and secret custody for an app designed as a local reader."
         bundled_api_keys = "Exposes shared provider keys and shifts billing and abuse controls onto the app owner."
@@ -838,8 +839,17 @@ impl.Bind(ref.component("script_cleaning")) {
 }
 
 impl.Bind(ref.component("tts_synthesis")) {
+    owns = [
+        impl.glob("native/mili-tts-jni/**", purpose = "Pinned Rust JNI cdylib source, vendored frontends, and lockfile for on-device mili-tts inference."),
+        impl.glob("app/src/main/assets/mili-tts/**", purpose = "Bundled Q8_0 model files, SHA256 checksums, and Apache-2.0 NOTICE."),
+    ]
     code = [
-        impl.file("app/src/main/java/com/cnife/listenreader/tts/RoutingSpeechSynthesizer.kt", purpose = "Routes models to StepFun or Qwen synthesizers."),
+        impl.file("app/src/main/java/com/cnife/listenreader/tts/RoutingSpeechSynthesizer.kt", purpose = "Routes models to mili-tts, StepFun, or Qwen synthesizers."),
+        impl.file("app/src/main/java/com/cnife/listenreader/tts/MiliSpeechSynthesizer.kt", purpose = "On-device mili-tts synthesis with lazy model load, adapter hot-switching, and 24 kHz WAV writing."),
+        impl.file("app/src/main/java/com/cnife/listenreader/tts/MiliTtsEngine.kt", purpose = "Narrow MiliTtsEngine bridge and AssetManager model source isolating JNI from JVM tests."),
+        impl.file("app/src/main/java/com/cnife/listenreader/tts/MiliTtsNative.kt", purpose = "JNI external declarations for the bundled mili-tts native library."),
+        impl.file("native/mili-tts-jni/src/lib.rs", purpose = "Rust JNI cdylib wrapping the pinned mili-tts inference pipeline with panic guards."),
+        impl.file("native/mili-tts-jni/Cargo.toml", purpose = "Pinned native crate build profile with unwind panics, LTO, and stripped symbols."),
         impl.file("app/src/main/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizer.kt", purpose = "StepFun non-streaming synthesis with retry and atomic rename."),
         impl.file("app/src/main/java/com/cnife/listenreader/tts/QwenSpeechSynthesizer.kt", purpose = "Qwen synthesis decoding base64 or downloading URL audio."),
         impl.file("app/src/main/java/com/cnife/listenreader/tts/SpeechException.kt", purpose = "Speech synthesis error model carrying retryability."),
@@ -975,6 +985,7 @@ impl.Bind(ref.requirement("byok_tts_playback")) {
         impl.file("app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt", purpose = "Playback flow and segment failure handling."),
         impl.file("app/src/test/java/com/cnife/listenreader/tts/StepFunSpeechSynthesizerTest.kt", purpose = "StepFun synthesis atomic writes and retries."),
         impl.file("app/src/test/java/com/cnife/listenreader/tts/QwenSpeechSynthesizerTest.kt", purpose = "Qwen synthesis decoding and routing."),
+        impl.file("app/src/test/java/com/cnife/listenreader/tts/MiliSpeechSynthesizerTest.kt", purpose = "Mili WAV output, lazy loading, adapter switching, and error mapping."),
     ]
 }
 

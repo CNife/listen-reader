@@ -1,0 +1,25 @@
+[package]
+name = "zh_frontend"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Pure-Rust Mandarin Chinese TTS frontend (zh-l1-1) for mili-tts"
+
+[lib]
+name = "zh_frontend"
+path = "src/lib.rs"
+
+[features]
+default = []
+neural-yomi = ["dep:chibi-core"]
+
+[dependencies]
+chibi-core = { git = "https://github.com/kevinzhow/chibi_tts_flutter.git", rev = "f0da3a1bb62d09ccec84401378bc63c64692b373", optional = true }
+jieba-rs = { version = "0.12", default-features = false }
+miniz_oxide = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-normalization = "0.1"
+
+[build-dependencies]
+miniz_oxide = "0.9"

@@ -638,6 +638,31 @@ class TtsLifecycleTest {
     }
 
     @Test
+    fun `previewing an unconfigured vendor cancels the previous audition`() = runTest {
+        val store = newStore()
+        addSegments(store, count = 1)
+        val h = harness(
+            store = store,
+            appSettings = AppSettings(
+                ttsModel = TtsModels.MINI,
+                voice = Voices.WENROU,
+                stepFunKeyConfigured = true,
+                qwenKeyConfigured = false,
+            ),
+        )
+        advanceUntilIdle()
+        h.service.previewVoice(Voices.WENROU)
+        h.service.previewVoice(Voices.LONGANHUAN, TtsModels.QWEN_FLASH)
+        advanceUntilIdle()
+
+        assertTrue(h.synth.calls.isEmpty())
+        assertTrue(h.audition.played.isEmpty())
+        assertFalse(h.service.settings.value.isAuditioning)
+        val auditionError = h.service.settings.value.auditionError.orEmpty()
+        assertTrue(auditionError.contains("千问") && auditionError.contains("设置"))
+    }
+
+    @Test
     fun `preview voice without a key explains how to configure it`() = runTest {
         val store = newStore()
         addSegments(store, count = 1)

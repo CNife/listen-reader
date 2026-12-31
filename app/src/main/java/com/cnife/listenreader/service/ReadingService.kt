@@ -102,6 +102,15 @@ data class PlayerSegment(
     val status: ClipStatus,
 )
 
+private const val SEGMENT_CHARS_PER_SECOND = 4.5
+
+internal fun PlayerSegment.playbackDurationMs(): Long =
+    if (status == ClipStatus.READY && durationMs > 0L) {
+        durationMs
+    } else {
+        (text.length * 1000L / SEGMENT_CHARS_PER_SECOND).toLong().coerceAtLeast(500L)
+    }
+
 data class AudioTrackInfo(val id: String, val model: String, val voice: String)
 
 data class PlayerState(

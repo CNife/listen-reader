@@ -43,6 +43,7 @@ import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.service.PlayerSegment
 import com.cnife.listenreader.service.PlayerState
+import com.cnife.listenreader.service.playbackDurationMs
 import com.cnife.listenreader.ui.components.PlaybackProgress
 import com.cnife.listenreader.ui.theme.CurrentBg
 import com.cnife.listenreader.ui.theme.Hairline
@@ -76,7 +77,7 @@ fun PlayerDock(
     val total = state.totalDurationMs
     val segmentStart = state.segments
         .take(state.currentIndex)
-        .sumOf { segmentProgressMs(it) }
+        .sumOf { it.playbackDurationMs() }
     val elapsed = segmentStart + state.positionInSegmentMs
     val progress = if (total > 0) (elapsed.toFloat() / total).coerceIn(0f, 1f) else 0f
     val seekable = total > 0 && state.segments.isNotEmpty()
@@ -276,9 +277,6 @@ private fun tabularTime(): TextStyle = MaterialTheme.typography.bodySmall.copy(
     color = Meta,
 )
 
-private fun segmentProgressMs(segment: PlayerSegment): Long =
-    if (segment.durationMs > 0) segment.durationMs else 0L
-
 private fun seekSegmentIndex(
     segments: List<PlayerSegment>,
     fraction: Float,
@@ -288,8 +286,8 @@ private fun seekSegmentIndex(
     val target = (totalMs * fraction.coerceIn(0f, 1f)).roundToLong()
     var accumulated = 0L
     for (segment in segments) {
-        val duration = segmentProgressMs(segment)
-        if (duration > 0L && target < accumulated + duration) return segment.index
+        val duration = segment.playbackDurationMs()
+        if (target < accumulated + duration) return segment.index
         accumulated += duration
     }
     return segments.last().index

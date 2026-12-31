@@ -291,6 +291,28 @@ class PlayerScreenTest {
     }
 
     @Test
+    fun `progress bar click maps uncached segments using estimated durations`() {
+        val state = playerState().copy(
+            segments = listOf(
+                PlayerSegment(0, "一二", SegmentKind.PARAGRAPH, 0L, ClipStatus.PENDING),
+                PlayerSegment(1, "三四", SegmentKind.PARAGRAPH, 0L, ClipStatus.PENDING),
+                PlayerSegment(2, "五六", SegmentKind.PARAGRAPH, 0L, ClipStatus.PENDING),
+            ),
+            currentIndex = 0,
+            totalDurationMs = 1_500L,
+        )
+        val service = FakeReadingService(initialPlayer = state)
+        setPlayerScreen(service)
+
+        composeRule.onNodeWithTag("player-progress").performTouchInput {
+            click(Offset(width * 0.5f, height / 2f))
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, service.lastSeekIndex)
+    }
+
+    @Test
     fun `error segment offers a retry action`() {
         val state = playerState().copy(
             segments = playerState().segments.map {

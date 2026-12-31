@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -109,6 +108,12 @@ fun PlayerScreen(
             visible.isNotEmpty() && visible.none { it.index == 0 && it.offset + it.size > 0 }
         }
     }
+    val topBarCollapsed = state.resourceId != null && titleScrolledOut
+    val panelAlpha by animateFloatAsState(
+        targetValue = if (topBarCollapsed) 1f else 0f,
+        animationSpec = tween(160),
+        label = "topbar-panel",
+    )
     var scrolledResourceId by remember { mutableStateOf<String?>(null) }
     val follow by rememberUpdatedState(state.follow)
 
@@ -157,6 +162,13 @@ fun PlayerScreen(
             .background(Canvas),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            PlayerTopBar(
+                state = state,
+                collapsed = topBarCollapsed,
+                panelAlpha = panelAlpha,
+                onBack = onBack,
+                onOpenSettings = onOpenSettings,
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -167,8 +179,6 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(Canvas)
-                            .statusBarsPadding()
-                            .padding(top = 56.dp)
                             .padding(20.dp),
                     ) {
                         LrCard(
@@ -194,8 +204,6 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(Canvas)
-                                .statusBarsPadding()
-                                .padding(top = 56.dp)
                                 .testTag("player-lyrics"),
                             state = listState,
                             contentPadding = PaddingValues(
@@ -260,6 +268,17 @@ fun PlayerScreen(
                         }
                         Box(
                             modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(18.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Canvas.copy(alpha = panelAlpha), Canvas.copy(alpha = 0f)),
+                                    ),
+                                ),
+                        )
+                        Box(
+                            modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                                 .height(28.dp)
@@ -279,13 +298,6 @@ fun PlayerScreen(
                         )
                     }
                 }
-                PlayerTopBar(
-                    state = state,
-                    collapsed = state.resourceId != null && titleScrolledOut,
-                    onBack = onBack,
-                    onOpenSettings = onOpenSettings,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
             }
             if (state.resourceId != null) {
                 PlayerDock(
@@ -328,16 +340,11 @@ fun PlayerScreen(
 private fun PlayerTopBar(
     state: PlayerState,
     collapsed: Boolean,
+    panelAlpha: Float,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val panelAlpha by animateFloatAsState(
-        targetValue = if (collapsed) 1f else 0f,
-        animationSpec = tween(160),
-        label = "topbar-panel",
-    )
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -386,16 +393,6 @@ private fun PlayerTopBar(
                 .fillMaxWidth()
                 .height(1.dp)
                 .background(Hairline.copy(alpha = panelAlpha)),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(18.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Canvas.copy(alpha = panelAlpha), Canvas.copy(alpha = 0f)),
-                    ),
-                ),
         )
     }
 }

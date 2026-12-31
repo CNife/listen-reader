@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -143,6 +144,7 @@ fun PlaybackProgress(
     seekLabel: ((Float) -> String?)? = null,
 ) {
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    val latestOnSeek by rememberUpdatedState(onSeek)
     val dragging = dragFraction != null
     val displayed = (dragFraction ?: progress).coerceIn(0f, 1f)
     val thumbSize by animateDpAsState(
@@ -157,19 +159,23 @@ fun PlaybackProgress(
             .height(20.dp)
             .then(
                 if (onSeek != null) {
-                    Modifier.pointerInput(onSeek) {
+                    Modifier.pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             if (size.width <= 0) return@awaitEachGesture
-                            dragFraction = (down.position.x / size.width).coerceIn(0f, 1f)
-                            down.consume()
-                            drag(down.id) { change ->
-                                dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                                change.consume()
+                            var target: Float? = null
+                            try {
+                                dragFraction = (down.position.x / size.width).coerceIn(0f, 1f)
+                                down.consume()
+                                drag(down.id) { change ->
+                                    dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                                    change.consume()
+                                }
+                                target = dragFraction
+                            } finally {
+                                dragFraction = null
                             }
-                            val target = dragFraction ?: 0f
-                            dragFraction = null
-                            onSeek(target)
+                            target?.let { latestOnSeek?.invoke(it) }
                         }
                     }
                 } else {

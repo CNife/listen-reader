@@ -991,11 +991,8 @@ class DefaultReadingService(
         val previousVoice = _settings.value.voice
         _settings.update { it.copy(ttsModel = normalizedModel, voice = normalizedVoice) }
         persistSettings {
-            if (normalizedModel != previousModel) {
-                settingsStore.setTtsModel(normalizedModel)
-            }
-            if (normalizedVoice != previousVoice) {
-                settingsStore.setVoice(normalizedVoice)
+            if (normalizedModel != previousModel || normalizedVoice != previousVoice) {
+                settingsStore.setVoiceSelection(normalizedModel, normalizedVoice)
             }
         }
         switchTrack(model = normalizedModel, voice = normalizedVoice)
@@ -1408,6 +1405,7 @@ class DefaultReadingService(
     }
 
     override fun previewVoice(voiceId: String, modelId: String?) {
+        auditionJob?.cancel()
         val model = TtsModels.normalize(modelId ?: _settings.value.ttsModel)
         val voice = Voices.normalizeForModel(model, voiceId)
         val vendor = TtsModels.vendorOf(model)
@@ -1424,7 +1422,6 @@ class DefaultReadingService(
         _settings.update {
             it.copy(auditionVoice = voice, isAuditioning = true, auditionError = null)
         }
-        auditionJob?.cancel()
         auditionJob = scope.launch {
             try {
                 val directory = previewDir
@@ -1955,16 +1952,7 @@ class DefaultReadingService(
     }
 
     private fun estimateTotalDuration(segments: List<PlayerSegment>): Long =
-        segments.sumOf { segment ->
-            if (segment.status == ClipStatus.READY && segment.durationMs > 0) {
-                segment.durationMs
-            } else {
-                estimateSegmentDuration(segment.text)
-            }
-        }
-
-    private fun estimateSegmentDuration(text: String): Long =
-        (text.length * 1000L / CHARS_PER_SECOND).toLong().coerceAtLeast(500L)
+        segments.sumOf { it.playbackDurationMs() }
 
     private fun AudioClip?.isReadyFile(): Boolean =
         this != null && status == ClipStatus.READY && !filePath.isNullOrBlank() &&
@@ -2245,7 +2233,6 @@ class DefaultReadingService(
         const val FILE_SOURCE_LABEL = "文件"
         const val FILE_EXTRACTOR = "文件导入"
         const val FILE_READ_FAILURE = "读取文件失败，请稍后重试"
-        const val CHARS_PER_SECOND = 4.5
         const val SLEEP_TIMER_TICK_MS = 1_000L
         const val MAX_CONCURRENT_PREFETCH = 2
         const val UPDATE_CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000

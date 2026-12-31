@@ -1,46 +1,64 @@
 package com.cnife.listenreader.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cnife.listenreader.core.ErrorKind
@@ -50,19 +68,21 @@ import com.cnife.listenreader.service.PlayerState
 import com.cnife.listenreader.service.ReadingService
 import com.cnife.listenreader.ui.components.CardDivider
 import com.cnife.listenreader.ui.components.LrCard
-import com.cnife.listenreader.ui.components.PageHeader
+import com.cnife.listenreader.ui.components.PillAction
 import com.cnife.listenreader.ui.components.StatusDot
 import com.cnife.listenreader.ui.components.StatusLine
 import com.cnife.listenreader.ui.theme.Canvas
-import com.cnife.listenreader.ui.theme.CurrentBar
 import com.cnife.listenreader.ui.theme.CurrentBg
+import com.cnife.listenreader.ui.theme.Hairline
 import com.cnife.listenreader.ui.theme.Ink
 import com.cnife.listenreader.ui.theme.Link
+import com.cnife.listenreader.ui.theme.LrPillShape
 import com.cnife.listenreader.ui.theme.Meta
 import com.cnife.listenreader.ui.theme.MetaOnCanvas
 import com.cnife.listenreader.ui.theme.Muted
 import com.cnife.listenreader.ui.theme.ReadingTextStyle
 import com.cnife.listenreader.ui.theme.StickerSky
+import com.cnife.listenreader.ui.theme.Sunken
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -75,160 +95,209 @@ fun PlayerScreen(
     val state by service.player.collectAsStateWithLifecycle()
     val notificationPermission = rememberNotificationPermission()
     var showVoiceSheet by remember { mutableStateOf(false) }
+    var showSpeedSheet by remember { mutableStateOf(false) }
     val showPermissionHint = notificationPermission.required && !notificationPermission.granted
     val showNoAudioHint = !state.isPreparing && !state.segments.any { it.status == ClipStatus.READY }
     val headerCount = 1 +
         (if (showPermissionHint) 1 else 0) +
         (if (state.error != null) 1 else 0) +
         (if (showNoAudioHint) 1 else 0)
+    val listState = rememberLazyListState()
+    val titleScrolledOut by remember {
+        derivedStateOf {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            visible.isNotEmpty() && visible.none { it.index == 0 && it.offset + it.size > 0 }
+        }
+    }
+    var scrolledResourceId by remember { mutableStateOf<String?>(null) }
+    val follow by rememberUpdatedState(state.follow)
 
     LaunchedEffect(resourceId) {
         if (resourceId.isNotBlank() && state.resourceId != resourceId) {
             service.openResource(resourceId)
         }
     }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start && follow) service.setFollow(false)
+        }
+    }
+    LaunchedEffect(state.resourceId, state.currentIndex, state.follow, state.segments.size, headerCount) {
+        if (state.segments.isEmpty()) return@LaunchedEffect
+        val fresh = scrolledResourceId != state.resourceId
+        if (!state.follow) {
+            scrolledResourceId = state.resourceId
+            return@LaunchedEffect
+        }
+        val segmentOffset = state.segments.indexOfFirst { it.index == state.currentIndex }
+        if (segmentOffset < 0) return@LaunchedEffect
+        val targetIndex = if (state.currentIndex == 0) 0 else segmentOffset + headerCount
+        val offset = if (state.currentIndex == 0) {
+            0
+        } else {
+            val viewportHeight = listState.layoutInfo.viewportSize.height
+            val height = if (viewportHeight > 0) {
+                viewportHeight
+            } else {
+                snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+            }
+            -(height / 3)
+        }
+        if (fresh) {
+            listState.scrollToItem(targetIndex, offset)
+        } else {
+            listState.animateScrollToItem(targetIndex, offset)
+        }
+        scrolledResourceId = state.resourceId
+    }
 
-    Scaffold(
-        containerColor = Canvas,
-        topBar = {
-            PageHeader(title = "正在朗读", onBack = onBack)
-        },
-        bottomBar = {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Canvas),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                if (state.resourceId == null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Canvas)
+                            .statusBarsPadding()
+                            .padding(top = 56.dp)
+                            .padding(20.dp),
+                    ) {
+                        LrCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            padding = PaddingValues(24.dp),
+                        ) {
+                            Text(
+                                text = "没有正在播放的内容",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Ink,
+                            )
+                            Text(
+                                text = "从资料库选择一篇内容，或先保存一段文本。",
+                                modifier = Modifier.padding(top = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Muted,
+                            )
+                        }
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Canvas)
+                                .statusBarsPadding()
+                                .padding(top = 56.dp)
+                                .testTag("player-lyrics"),
+                            state = listState,
+                            contentPadding = PaddingValues(
+                                start = 8.dp,
+                                end = 8.dp,
+                                top = 4.dp,
+                                bottom = 40.dp,
+                            ),
+                        ) {
+                            item {
+                                TitleBlock(
+                                    state = state,
+                                    modifier = Modifier
+                                        .padding(horizontal = 12.dp)
+                                        .padding(top = 8.dp, bottom = 12.dp),
+                                )
+                                CardDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                            }
+                            if (showPermissionHint) {
+                                item {
+                                    NotificationPermissionHint(
+                                        state = notificationPermission,
+                                        modifier = Modifier
+                                            .padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                                    )
+                                }
+                            }
+                            if (state.error != null) {
+                                item {
+                                    ErrorLine(
+                                        errorMessage = state.error?.message.orEmpty(),
+                                        errorKind = state.error?.kind,
+                                        service = service,
+                                        currentIndex = state.currentIndex,
+                                        onOpenSettings = onOpenSettings,
+                                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                                    )
+                                }
+                            }
+                            if (showNoAudioHint) {
+                                item {
+                                    StatusLine(
+                                        title = "还没有音频",
+                                        description = "播放时会合成音频，并缓存在本机。",
+                                        actionLabel = "设置",
+                                        onAction = onOpenSettings,
+                                        modifier = Modifier
+                                            .padding(start = 12.dp, end = 12.dp, top = 12.dp)
+                                            .testTag("player-no-cache"),
+                                    )
+                                }
+                            }
+                            items(state.segments, key = { it.index }) { segment ->
+                                SegmentRow(
+                                    segment = segment,
+                                    isCurrent = segment.index == state.currentIndex,
+                                    isPast = segment.index < state.currentIndex,
+                                    onClick = { service.seekToSegment(segment.index) },
+                                    onRetry = { service.retrySegment(segment.index) },
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(28.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Canvas.copy(alpha = 0f), Canvas),
+                                    ),
+                                ),
+                        )
+                        PlayerRecallCapsule(
+                            visible = !state.follow && state.segments.isNotEmpty(),
+                            label = "回到第 ${state.currentIndex + 1} 段",
+                            onClick = { service.setFollow(true) },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 16.dp, bottom = 14.dp),
+                        )
+                    }
+                }
+                PlayerTopBar(
+                    state = state,
+                    collapsed = state.resourceId != null && titleScrolledOut,
+                    onBack = onBack,
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            }
             if (state.resourceId != null) {
                 PlayerDock(
                     state = state,
                     onPlayPause = service::togglePlay,
                     onPrevious = service::previousSegment,
                     onNext = service::nextSegment,
-                    onSpeedClick = { service.setSpeed(nextSpeed(state.speed)) },
+                    onSpeedClick = { showSpeedSheet = true },
                     onToggleFollow = service::toggleFollow,
                     onSleepTimer = service::setSleepTimer,
                     onVoiceClick = { showVoiceSheet = true },
-                )
-            }
-        },
-    ) { padding ->
-        if (state.resourceId == null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .background(Canvas)
-                    .padding(20.dp),
-            ) {
-                LrCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    padding = PaddingValues(24.dp),
-                ) {
-                    Text(
-                        text = "没有正在播放的内容",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Ink,
-                    )
-                    Text(
-                        text = "从资料库选择一篇内容，或先保存一段文本。",
-                        modifier = Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Muted,
-                    )
-                }
-            }
-            return@Scaffold
-        }
-
-        val listState = rememberLazyListState()
-        var scrolledResourceId by remember { mutableStateOf<String?>(null) }
-        val follow by rememberUpdatedState(state.follow)
-        LaunchedEffect(listState) {
-            listState.interactionSource.interactions.collect { interaction ->
-                if (interaction is DragInteraction.Start && follow) service.setFollow(false)
-            }
-        }
-        LaunchedEffect(state.resourceId, state.currentIndex, state.follow, state.segments.size, headerCount) {
-            if (state.segments.isEmpty()) return@LaunchedEffect
-            val fresh = scrolledResourceId != state.resourceId
-            if (!state.follow) {
-                scrolledResourceId = state.resourceId
-                return@LaunchedEffect
-            }
-            val segmentOffset = state.segments.indexOfFirst { it.index == state.currentIndex }
-            if (segmentOffset < 0) return@LaunchedEffect
-            val targetIndex = if (state.currentIndex == 0) 0 else segmentOffset + headerCount
-            val offset = if (state.currentIndex == 0) {
-                0
-            } else {
-                val viewportHeight = listState.layoutInfo.viewportSize.height
-                val height = if (viewportHeight > 0) {
-                    viewportHeight
-                } else {
-                    snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
-                }
-                -(height / 3)
-            }
-            if (fresh) {
-                listState.scrollToItem(targetIndex, offset)
-            } else {
-                listState.animateScrollToItem(targetIndex, offset)
-            }
-            scrolledResourceId = state.resourceId
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(Canvas)
-                .testTag("player-lyrics"),
-            state = listState,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-        ) {
-            item {
-                TitleBlock(
-                    state = state,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
-                )
-                CardDivider()
-            }
-            if (showPermissionHint) {
-                item {
-                    NotificationPermissionHint(
-                        state = notificationPermission,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-            }
-            if (state.error != null) {
-                item {
-                    ErrorLine(
-                        errorMessage = state.error?.message.orEmpty(),
-                        errorKind = state.error?.kind,
-                        service = service,
-                        currentIndex = state.currentIndex,
-                        onOpenSettings = onOpenSettings,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-            }
-            if (showNoAudioHint) {
-                item {
-                    StatusLine(
-                        title = "还没有音频",
-                        description = "播放时会合成音频，并缓存在本机。",
-                        actionLabel = "设置",
-                        onAction = onOpenSettings,
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .testTag("player-no-cache"),
-                    )
-                }
-            }
-            items(state.segments, key = { it.index }) { segment ->
-                SegmentRow(
-                    segment = segment,
-                    isCurrent = segment.index == state.currentIndex,
-                    isPast = segment.index < state.currentIndex,
-                    onClick = { service.seekToSegment(segment.index) },
-                    onRetry = { service.retrySegment(segment.index) },
+                    onSeekSegment = service::seekToSegment,
                 )
             }
         }
@@ -238,7 +307,174 @@ fun PlayerScreen(
         VoiceSheet(
             service = service,
             selectedVoice = state.activeTrack?.voice,
+            selectedModel = state.activeTrack?.model,
+            onOpenSettings = {
+                showVoiceSheet = false
+                onOpenSettings()
+            },
             onDismiss = { showVoiceSheet = false },
+        )
+    }
+    if (showSpeedSheet) {
+        SpeedSheet(
+            speed = state.speed,
+            onSpeedChange = service::setSpeed,
+            onDismiss = { showSpeedSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun PlayerTopBar(
+    state: PlayerState,
+    collapsed: Boolean,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val panelAlpha by animateFloatAsState(
+        targetValue = if (collapsed) 1f else 0f,
+        animationSpec = tween(160),
+        label = "topbar-panel",
+    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Canvas)
+                .windowInsetsPadding(WindowInsets.statusBars),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        tint = Ink,
+                    )
+                }
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    PlayerTopBarTitle(state = state, visible = collapsed)
+                    PlayerTopBarBadge(
+                        currentIndex = state.currentIndex,
+                        total = state.segments.size,
+                        visible = !collapsed && state.segments.isNotEmpty(),
+                    )
+                }
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("player-settings"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "设置",
+                        tint = Ink,
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Hairline.copy(alpha = panelAlpha)),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Canvas.copy(alpha = panelAlpha), Canvas.copy(alpha = 0f)),
+                    ),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun PlayerTopBarTitle(
+    state: PlayerState,
+    visible: Boolean,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)),
+        exit = fadeOut(tween(120)),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+            Text(
+                text = state.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("player-topbar-title"),
+            )
+            Text(
+                text = "${state.currentIndex + 1} / ${state.segments.size} 段",
+                style = MaterialTheme.typography.bodySmall,
+                color = MetaOnCanvas,
+                maxLines = 1,
+                modifier = Modifier.testTag("player-topbar-progress"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerTopBarBadge(
+    currentIndex: Int,
+    total: Int,
+    visible: Boolean,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)),
+        exit = fadeOut(tween(120)),
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .background(Sunken, LrPillShape)
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+                .testTag("player-progress-badge"),
+        ) {
+            Text(
+                text = "${currentIndex + 1} / $total",
+                style = MaterialTheme.typography.labelMedium,
+                color = MetaOnCanvas,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerRecallCapsule(
+    visible: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.92f),
+        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.92f),
+        modifier = modifier,
+    ) {
+        PillAction(
+            text = label,
+            onClick = onClick,
+            testTag = "player-recall",
         )
     }
 }
@@ -324,32 +560,21 @@ private fun SegmentRow(
     onClick: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val textColor = when {
-        isCurrent -> Ink
-        isPast -> Muted
-        else -> Ink
-    }
-    val barColor = CurrentBar
+    val textColor = if (isPast && !isCurrent) Muted else Ink
+    val backgroundColor by animateColorAsState(
+        targetValue = if (isCurrent) CurrentBg else CurrentBg.copy(alpha = 0f),
+        animationSpec = tween(150),
+        label = "segment-bg",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = if (isCurrent) 4.dp else 1.dp)
             .testTag("player-segment-${segment.index}")
             .semantics { selected = isCurrent }
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (isCurrent) CurrentBg else Color.Transparent)
-            .drawBehind {
-                if (isCurrent) {
-                    drawRect(color = barColor, size = Size(3.dp.toPx(), size.height))
-                }
-            }
+            .clip(RoundedCornerShape(10.dp))
+            .background(backgroundColor)
             .clickable(onClick = onClick)
-            .padding(
-                start = if (isCurrent) 15.dp else 0.dp,
-                end = if (isCurrent) 12.dp else 0.dp,
-                top = if (isCurrent) 10.dp else 6.dp,
-                bottom = if (isCurrent) 10.dp else 6.dp,
-            ),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -357,7 +582,7 @@ private fun SegmentRow(
             text = segment.text,
             style = ReadingTextStyle.copy(
                 color = textColor,
-                fontWeight = FontWeight.Normal,
+                fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal,
             ),
             modifier = Modifier.weight(1f),
         )

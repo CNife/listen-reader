@@ -984,6 +984,23 @@ class DefaultReadingService(
         switchTrack(model = normalizedModel, voice = nextVoice)
     }
 
+    override fun selectVoice(modelId: String, voiceId: String) {
+        val normalizedModel = TtsModels.normalize(modelId)
+        val normalizedVoice = Voices.normalizeForModel(normalizedModel, voiceId)
+        val previousModel = _settings.value.ttsModel
+        val previousVoice = _settings.value.voice
+        _settings.update { it.copy(ttsModel = normalizedModel, voice = normalizedVoice) }
+        persistSettings {
+            if (normalizedModel != previousModel) {
+                settingsStore.setTtsModel(normalizedModel)
+            }
+            if (normalizedVoice != previousVoice) {
+                settingsStore.setVoice(normalizedVoice)
+            }
+        }
+        switchTrack(model = normalizedModel, voice = normalizedVoice)
+    }
+
     private fun switchTrack(model: String, voice: String) {
         val resourceId = _player.value.resourceId ?: return
         scope.launch {
@@ -1390,31 +1407,33 @@ class DefaultReadingService(
         }
     }
 
-    override fun previewVoice(voiceId: String) {
-        val model = _settings.value.ttsModel
-        if (!_settings.value.activeTtsKeyConfigured) {
+    override fun previewVoice(voiceId: String, modelId: String?) {
+        val model = TtsModels.normalize(modelId ?: _settings.value.ttsModel)
+        val voice = Voices.normalizeForModel(model, voiceId)
+        val vendor = TtsModels.vendorOf(model)
+        if (!_settings.value.keyConfiguredFor(vendor)) {
             _settings.update {
                 it.copy(
-                    auditionVoice = voiceId,
+                    auditionVoice = voice,
                     isAuditioning = false,
-                    auditionError = "尚未完成${_settings.value.activeVendorName}配置，请到设置填写",
+                    auditionError = "尚未完成${vendor.displayName}配置，请到设置填写",
                 )
             }
             return
         }
         _settings.update {
-            it.copy(auditionVoice = voiceId, isAuditioning = true, auditionError = null)
+            it.copy(auditionVoice = voice, isAuditioning = true, auditionError = null)
         }
         auditionJob?.cancel()
         auditionJob = scope.launch {
             try {
                 val directory = previewDir
                     ?: throw SpeechException(ErrorKind.UNKNOWN, "试听缓存目录不可用")
-                val extension = if (TtsModels.vendorOf(model) == TtsVendor.MILI) "wav" else "mp3"
-                val file = File(directory, "${model}_${voiceId}.$extension")
+                val extension = if (vendor == TtsVendor.MILI) "wav" else "mp3"
+                val file = File(directory, "${model}_${voice}.$extension")
                 if (!file.isFile || file.length() <= 0L) {
                     directory.mkdirs()
-                    speechSynthesizer.synthesize(PREVIEW_TEXT, model, voiceId, file)
+                    speechSynthesizer.synthesize(PREVIEW_TEXT, model, voice, file)
                 }
                 auditionPlayer.play(file)
                 _settings.update { it.copy(isAuditioning = false, auditionError = null) }

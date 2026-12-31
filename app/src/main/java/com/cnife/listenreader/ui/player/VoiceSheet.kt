@@ -27,14 +27,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cnife.listenreader.model.TtsModels
+import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.model.VoiceCatalogEntry
 import com.cnife.listenreader.model.Voices
 import com.cnife.listenreader.service.ReadingService
@@ -42,18 +46,29 @@ import com.cnife.listenreader.service.SettingsState
 import com.cnife.listenreader.ui.components.CardDivider
 import com.cnife.listenreader.ui.components.PillAction
 import com.cnife.listenreader.ui.components.QuietAction
+import com.cnife.listenreader.ui.components.SegmentedControl
 import com.cnife.listenreader.ui.components.StatusLine
 import com.cnife.listenreader.ui.theme.Ink
 import com.cnife.listenreader.ui.theme.LrSheetShape
 import com.cnife.listenreader.ui.theme.Meta
+import com.cnife.listenreader.ui.theme.Primary
 import com.cnife.listenreader.ui.theme.RuleStrong
 import com.cnife.listenreader.ui.theme.Scrim
 import com.cnife.listenreader.ui.theme.Selected
+import com.cnife.listenreader.ui.theme.StickerOrange
 import com.cnife.listenreader.ui.theme.Surface as CardSurface
+
+private val VoiceVendorTabs = listOf(TtsVendor.MILI, TtsVendor.STEPFUN, TtsVendor.QWEN)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoiceSheet(service: ReadingService, selectedVoice: String?, onDismiss: () -> Unit) {
+fun VoiceSheet(
+    service: ReadingService,
+    selectedVoice: String?,
+    onDismiss: () -> Unit,
+    selectedModel: String? = null,
+    onOpenSettings: (() -> Unit)? = null,
+) {
     val settings by service.settings.collectAsStateWithLifecycle()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -67,12 +82,15 @@ fun VoiceSheet(service: ReadingService, selectedVoice: String?, onDismiss: () ->
     ) {
         VoiceSheetContent(
             selectedVoice = selectedVoice ?: settings.voice,
+            selectedModel = selectedModel ?: settings.ttsModel,
             state = settings,
-            onSelect = { voice ->
-                service.setVoice(voice)
+            showVendorTabs = true,
+            onSelect = { model, voice ->
+                service.selectVoice(model, voice)
                 onDismiss()
             },
-            onPreview = service::previewVoice,
+            onPreview = { model, voice -> service.previewVoice(voice, model) },
+            onOpenSettings = onOpenSettings,
             onDone = onDismiss,
         )
     }
@@ -99,11 +117,35 @@ internal fun VoiceSheetHandle() {
 internal fun VoiceSheetContent(
     selectedVoice: String,
     state: SettingsState,
-    onSelect: (String) -> Unit,
-    onPreview: (String) -> Unit,
+    onSelect: (String, String) -> Unit,
+    onPreview: (String, String) -> Unit,
     onDone: (() -> Unit)? = null,
+    selectedModel: String = state.ttsModel,
+    showVendorTabs: Boolean = false,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
-    val entries = Voices.entriesForModel(state.ttsModel)
+    val initialModel = TtsModels.normalize(selectedModel)
+    var browsedModel by rememberSaveable { mutableStateOf(initialModel) }
+    val effectiveModel = if (showVendorTabs) browsedModel else initialModel
+    val browsedVendor = TtsModels.vendorOf(effectiveModel)
+    val activeVendor = TtsModels.vendorOf(TtsModels.normalize(state.ttsModel))
+    val entries = Voices.entriesForModel(effectiveModel)
+    val activeDotColor = Primary
+    val warnDotColor = StickerOrange
+    val optionDots = if (showVendorTabs) {
+        VoiceVendorTabs.mapNotNull { vendor ->
+            when {
+                vendor == activeVendor -> vendor.name to activeDotColor
+                vendor != TtsVendor.MILI && !state.keyConfiguredFor(vendor) -> vendor.name to warnDotColor
+                else -> null
+            }
+        }.toMap()
+    } else {
+        emptyMap()
+    }
+    val selectedRowModel = TtsModels.normalize(selectedModel)
+    val keyConfigured = state.keyConfiguredFor(browsedVendor)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -113,21 +155,42 @@ internal fun VoiceSheetContent(
             .testTag("voice-sheet"),
     ) {
         Text("音色", style = MaterialTheme.typography.headlineSmall, color = Ink)
-        Text(
-            text = "当前模型：${state.ttsModel}",
-            style = MaterialTheme.typography.bodySmall,
-            color = Meta,
-            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-        )
+        if (showVendorTabs) {
+            SegmentedControl(
+                options = VoiceVendorTabs.map { it.name to it.displayName },
+                selectedKey = browsedVendor.name,
+                onSelect = { key ->
+                    TtsVendor.entries.firstOrNull { it.name == key }?.let { vendor ->
+                        browsedModel = TtsModels.modelFor(vendor)
+                    }
+                },
+                modifier = Modifier.padding(top = 10.dp),
+                tagPrefix = "voice-vendor",
+                optionDots = optionDots,
+            )
+        }
         state.auditionError?.let { error ->
             StatusLine(
                 title = "试听失败",
                 description = error,
                 modifier = Modifier
-                    .padding(vertical = 8.dp)
+                    .padding(top = 10.dp)
                     .testTag("voice-audition-error"),
             )
         }
+        if (!keyConfigured) {
+            StatusLine(
+                title = "${browsedVendor.displayName} 尚未配置 Key",
+                description = "配置后才能试听和朗读该服务的音色。",
+                actionLabel = if (onOpenSettings != null) "去设置" else null,
+                onAction = onOpenSettings,
+                actionTag = "voice-go-settings",
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .testTag("voice-key-warning"),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -138,10 +201,10 @@ internal fun VoiceSheetContent(
             entries.forEachIndexed { index, entry ->
                 VoiceSheetRow(
                     entry = entry,
-                    selected = selectedVoice == entry.id,
+                    selected = selectedRowModel == effectiveModel && selectedVoice == entry.id,
                     isAuditioning = state.isAuditioning && state.auditionVoice == entry.id,
-                    onSelect = onSelect,
-                    onPreview = onPreview,
+                    onSelect = { voice -> onSelect(effectiveModel, voice) },
+                    onPreview = { voice -> onPreview(effectiveModel, voice) },
                 )
                 if (index != entries.lastIndex) {
                     CardDivider(startIndent = 30.dp)
@@ -183,7 +246,7 @@ private fun VoiceSheetRow(
                 .size(18.dp)
                 .border(1.5.dp, if (selected) Selected else RuleStrong, CircleShape)
                 .padding(3.dp)
-                .background(if (selected) Selected else Color.Transparent, CircleShape),
+                .background(if (selected) Selected else CardSurface.copy(alpha = 0f), CircleShape),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

@@ -4,7 +4,6 @@ import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.service.ports.AppSettings
 import com.cnife.listenreader.service.ports.CleanResult
 import com.cnife.listenreader.testing.FakeSettingsStore
-import java.util.Collections
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +30,9 @@ import org.junit.Before
 import org.junit.Test
 
 class LlmScriptCleanerTest {
+    private companion object {
+        const val KEEP_ALL = """{"drop":[],"headings":[],"quotes":[],"clean":{}}"""
+    }
 
     private lateinit var server: MockWebServer
     private lateinit var settingsStore: FakeSettingsStore
@@ -51,29 +53,27 @@ class LlmScriptCleanerTest {
     }
 
     @Test
-    fun `parses fenced json into segments and sends the prompt`() = runBlocking {
+    fun `filters numbered blocks and segments retained text locally`() = runBlocking {
         configure()
         val cleaner = newCleaner()
-        server.enqueue(
-            jsonResponse(
-                completionBody(
-                    """
-                    ```json
-                    {"segments":[{"text":"文章标题","kind":"heading"},{"text":"第一段。","kind":"paragraph"},{"text":"引用。","kind":"quote"}]}
-                    ```
-                    """.trimIndent(),
-                ),
-            ),
+        server.enqueue(jsonResponse(completionBody("""
+            ```json
+            {"drop":[1],"headings":[0,2],"quotes":[4],"clean":{"3":"这里保留原句的语气和标点。第二句也要按规则单独朗读！"}}
+            ```
+        """.trimIndent())))
+        val result = cleaner.clean(
+            "文章标题",
+            "# 文章标题\r\n\r\n关注作者\n小标题\n这里保留原句的语气和标点。第二句也要按规则单独朗读！点赞\n\n引用。",
         )
-
-        val result = cleaner.clean("文章标题", "第一段。\n\n> 引用。")
 
         assertTrue(result is CleanResult.Success)
         val segments = (result as CleanResult.Success).segments
         assertEquals(
             listOf(
                 "文章标题" to SegmentKind.HEADING,
-                "第一段。" to SegmentKind.PARAGRAPH,
+                "小标题" to SegmentKind.HEADING,
+                "这里保留原句的语气和标点。" to SegmentKind.PARAGRAPH,
+                "第二句也要按规则单独朗读！" to SegmentKind.PARAGRAPH,
                 "引用。" to SegmentKind.QUOTE,
             ),
             segments.map { it.text to it.kind },
@@ -82,13 +82,15 @@ class LlmScriptCleanerTest {
         val request = server.takeRequest()
         val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
         assertEquals("test-model", body["model"]!!.jsonPrimitive.content)
+        assertEquals("8192", body["max_tokens"]!!.jsonPrimitive.content)
         val messages = body["messages"]!!.jsonArray
         val systemPrompt = messages[0].jsonObject["content"]!!.jsonPrimitive.content
-        assertTrue(systemPrompt.contains("不增加"))
+        assertTrue(systemPrompt.contains("drop"))
         assertTrue(systemPrompt.contains("JSON"))
         val userPrompt = messages[1].jsonObject["content"]!!.jsonPrimitive.content
         assertTrue(userPrompt.contains("文章标题"))
-        assertTrue(userPrompt.contains("第一段。"))
+        assertTrue(userPrompt.contains("[0] # 文章标题\n[1] 关注作者\n[2] 小标题\n[3] 这里保留原句"))
+        assertTrue(userPrompt.endsWith("[4] 引用。"))
     }
 
     @Test
@@ -96,20 +98,20 @@ class LlmScriptCleanerTest {
         configure()
         val cleaner = newCleaner()
         server.enqueue(jsonResponse(completionBody("抱歉，我无法输出 JSON。")))
-        server.enqueue(jsonResponse(completionBody("""{"segments":[{"text":"重试成功。","kind":"paragraph"}]}""")))
+        server.enqueue(jsonResponse(completionBody(KEEP_ALL)))
 
         val result = cleaner.clean("标题", "正文内容。")
 
         assertTrue(result is CleanResult.Success)
         assertEquals(2, server.requestCount)
-        assertEquals("重试成功。", (result as CleanResult.Success).segments.last().text)
+        assertEquals("正文内容。", (result as CleanResult.Success).segments.last().text)
     }
 
     @Test
-    fun `missing kind retries once then fails with readable reason`() = runBlocking {
+    fun `missing fields retry once then fail with readable reason`() = runBlocking {
         configure()
         val cleaner = newCleaner()
-        val broken = completionBody("""{"segments":[{"text":"没有 kind 的段落"}]}""")
+        val broken = completionBody("""{"drop":[],"quotes":[],"clean":{}}""")
         server.enqueue(jsonResponse(broken))
         server.enqueue(jsonResponse(broken))
 
@@ -136,59 +138,85 @@ class LlmScriptCleanerTest {
     }
 
     @Test
-    fun `splits long markdown into chunks within the 8000 character limit`() = runBlocking {
+    fun `chunks include numbering in budget and reset indices without losing long blocks`() = runBlocking {
         configure()
         val cleaner = newCleaner()
-        val chunkLengths = Collections.synchronizedList(mutableListOf<Int>())
-        var responseIndex = 0
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
-                val userPrompt = body["messages"]!!.jsonArray[1].jsonObject["content"]!!
-                    .jsonPrimitive.content
-                val chunk = userPrompt.substringAfter("正文：\n")
-                chunkLengths += chunk.length
-                responseIndex++
-                val reply = completionBody(
-                    """{"segments":[{"text":"块$responseIndex","kind":"paragraph"}]}""",
-                )
-                return jsonResponse(reply)
-            }
+            override fun dispatch(request: RecordedRequest) = jsonResponse(completionBody(KEEP_ALL))
         }
+        val paragraphs = (1..400).map { "第${it}段。" + "这是一句足够长、需要被清洗与分段的正文内容。".repeat(2) }
+        val source = paragraphs + ("甲".repeat(7995) + "𠮷" + "乙".repeat(400))
+        val result = cleaner.clean("长文章", source.joinToString("\n\n")) as CleanResult.Success
 
-        val paragraphs = (1..400).map { index ->
-            "第${index}段。" + "这是一句足够长、需要被清洗与分段的正文内容。".repeat(2)
+        assertTrue(server.requestCount >= 3)
+        repeat(server.requestCount) {
+            val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            val message = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+            val chunk = message.substringAfter("正文：\n")
+            assertTrue(chunk.startsWith("[0] "))
+            assertTrue(chunk.length <= 8000)
+            assertFalse(chunk.contains('?'))
         }
-        val markdown = paragraphs.joinToString("\n\n")
-
-        val result = cleaner.clean("长文章", markdown)
-
-        assertTrue(result is CleanResult.Success)
-        assertTrue("应切分为多块", chunkLengths.size >= 2)
-        chunkLengths.forEach { length ->
-            assertTrue("块长度 $length 应不超过 8000", length <= 8000)
-        }
-        val segments = (result as CleanResult.Success).segments
-        assertEquals("长文章", segments.first().text)
-        assertEquals(SegmentKind.HEADING, segments.first().kind)
-        assertEquals(
-            (1..chunkLengths.size).map { "块$it" },
-            segments.drop(1).map { it.text },
-        )
+        assertEquals("长文章", result.segments.first().text)
+        assertEquals(source.joinToString(""), result.segments.drop(1).joinToString("") { it.text })
     }
 
     @Test
-    fun `prepends the title heading when the model omits it`() = runBlocking {
+    fun `rejects invalid indices conflicting kinds and clean rewrites`() = runBlocking {
         configure()
         val cleaner = newCleaner()
-        server.enqueue(jsonResponse(completionBody("""{"segments":[{"text":"正文。","kind":"paragraph"}]}""")))
+        for (invalid in listOf(
+            KEEP_ALL.replace("\"drop\":[]", "\"drop\":[1]"),
+            KEEP_ALL.replace("\"quotes\":[]", "\"quotes\":[-1]"),
+            KEEP_ALL.replace("[]", "[0]"),
+            KEEP_ALL.replace("{}", """{"0":"改写正文。"}"""),
+            KEEP_ALL.replace("{}", """{"0":""}"""),
+            KEEP_ALL.replace("{}", """{"1":"正文。"}"""),
+        )) {
+            repeat(2) { server.enqueue(jsonResponse(completionBody(invalid))) }
+            assertTrue(invalid, cleaner.clean("标题", "正文。") is CleanResult.Failure)
+        }
+    }
 
-        val result = cleaner.clean("标题", "正文。")
+    @Test
+    fun `supplementary characters survive encoding individual speech segments`() = runBlocking {
+        configure()
+        server.enqueue(jsonResponse(completionBody(KEEP_ALL)))
+        val source = "甲".repeat(219) + "𠮷乙"
+        val result = newCleaner().clean("", source) as CleanResult.Success
+        assertEquals(source, result.segments.joinToString("") { it.text.encodeToByteArray().decodeToString() })
+    }
 
-        val segments = (result as CleanResult.Success).segments
-        assertEquals("标题", segments.first().text)
-        assertEquals(SegmentKind.HEADING, segments.first().kind)
-        assertEquals(2, segments.size)
+    @Test
+    fun `drop guard uses whole source lengths and strict thresholds`() = runBlocking {
+        configure()
+        val cleaner = newCleaner()
+        val dropFirst = KEEP_ALL.replace("\"drop\":[]", "\"drop\":[0]")
+        suspend fun filter(drop: Int, keep: Int): CleanResult {
+            server.enqueue(jsonResponse(completionBody(dropFirst)))
+            return cleaner.clean("标题", "甲".repeat(drop) + "\n\n" + "乙".repeat(keep))
+        }
+        assertTrue(filter(211, 89) is CleanResult.Success)
+        assertTrue(filter(217, 93) is CleanResult.Success)
+        assertTrue(filter(218, 92) is CleanResult.Failure)
+        assertTrue(filter(30, 0) is CleanResult.Failure)
+        server.enqueue(jsonResponse(completionBody(dropFirst)))
+        server.enqueue(jsonResponse(completionBody(KEEP_ALL)))
+        val result = cleaner.clean("标题", "甲".repeat(7900) + "\n\n" + "乙".repeat(4100)) as CleanResult.Success
+        assertEquals("乙".repeat(4100), result.segments.drop(1).joinToString("") { it.text })
+        assertEquals(6, server.requestCount)
+    }
+
+    @Test
+    fun `empty body skips network and source markdown retains heading and quote`() = runBlocking {
+        configure()
+        val cleaner = newCleaner()
+        assertTrue(cleaner.clean("标题", "\n \r") is CleanResult.Failure)
+        assertEquals(0, server.requestCount)
+        server.enqueue(jsonResponse(completionBody(KEEP_ALL)))
+        val result = cleaner.clean("标题", "## 小节\n> 引用。") as CleanResult.Success
+        assertEquals(listOf("标题", "小节", "引用。"), result.segments.map { it.text })
+        assertEquals(listOf(SegmentKind.HEADING, SegmentKind.HEADING, SegmentKind.QUOTE), result.segments.map { it.kind })
     }
 
     @Test

@@ -318,6 +318,29 @@
     return matched;
   }
 
+  function scopeZhihuAnswer(work) {
+    var target = location.pathname.match(/\/answer\/(\d+)(?:\/|$)/);
+    if (!target) return true;
+    var answers = work.querySelectorAll(".AnswerItem");
+    var current = null;
+    for (var i = 0; i < answers.length; i++) {
+      var answer = answers[i];
+      var metadata = answer.getAttribute("data-zop") || "";
+      var item = metadata.match(/"itemId"\s*:\s*"?(\d+)/);
+      var link = answer.querySelector('meta[itemprop="url"]');
+      var path = link && link.content.match(/\/answer\/(\d+)/);
+      var id = answer.getAttribute("data-answer-id") || (item && item[1]) || (path && path[1]);
+      if (id === target[1]) current = answer;
+    }
+    if (!current) return false;
+    var content = current.querySelector(".RichContent-inner, .RichText.ztext");
+    if (!content || !textOf(content)) return false;
+    for (var j = 0; j < answers.length; j++) {
+      if (answers[j] !== current) answers[j].remove();
+    }
+    return true;
+  }
+
   function templateContent(doc, template) {
     if (!template || !template.contentSelector) return null;
     for (var i = 0; i < template.contentSelector.length; i++) {
@@ -678,6 +701,9 @@
 
     var templateList = opts.templates && opts.templates.templates ? opts.templates.templates : (opts.templates || []);
     var template = matchTemplate(templateList, location.host || "", location.href || "");
+    if (template && template.name === "知乎回答" && !scopeZhihuAnswer(work)) {
+      return { error: "未找到链接对应的知乎回答，请等待正文加载后重试" };
+    }
     var genericTemplate = null;
     for (var i = 0; i < templateList.length; i++) {
       if (templateList[i] && templateList[i].name === "通用网页") genericTemplate = templateList[i];

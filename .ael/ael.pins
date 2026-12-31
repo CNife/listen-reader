@@ -19,7 +19,7 @@
     "requirement.dev_verification": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/capture/webview/JsExtractorContractTest.kt": {
-          "content_hash": "47459aa03a94ef549d79e875300265785caecd8b8bba2fa663da3bd26caa8b36"
+          "content_hash": "2f65250f165eff050ef5d1005d68d9edd9d7f3a1f37098b4ace5095fced6e82d"
         },
         "app/src/test/java/com/cnife/listenreader/debug/DebugControlReceiverTest.kt": {
           "content_hash": "b6a0ab542c7b6e26b1edacd74b0f77c9f210bf03ee365e57e1cfccb85759b46e"
@@ -29,7 +29,7 @@
     "requirement.llm_script_cleaning": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/l2/LlmScriptCleanerTest.kt": {
-          "content_hash": "7ec5ba25f4d8b578841267f3943e8e96114a5a5988018e4048e438df2b9251a1"
+          "content_hash": "506a2e3c61ae0aeb497f60c10e92955ce28be5c2cbfcdd97bd2fbe2579547579"
         },
         "app/src/test/java/com/cnife/listenreader/service/L2FlowTest.kt": {
           "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
@@ -96,7 +96,7 @@
     "invariant.extraction_click_policy_in_kotlin": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/capture/webview/JsExtractorContractTest.kt": {
-          "content_hash": "47459aa03a94ef549d79e875300265785caecd8b8bba2fa663da3bd26caa8b36"
+          "content_hash": "2f65250f165eff050ef5d1005d68d9edd9d7f3a1f37098b4ace5095fced6e82d"
         },
         "app/src/test/java/com/cnife/listenreader/capture/webview/L3RulesTest.kt": {
           "content_hash": "a16c145f7adb93839df2efcdda0e93f6883bcd90afb952a41b295e0a16992c02"

@@ -108,7 +108,7 @@ class OpenAiCompatibleClient(
     }
 
     companion object {
-        private const val DEFAULT_MAX_TOKENS = 4096
+        private const val DEFAULT_MAX_TOKENS = 8192
         private const val TEST_MAX_TOKENS = 16
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 

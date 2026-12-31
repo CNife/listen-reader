@@ -103,6 +103,7 @@ object RuleSegmenter {
                 }
             }
             if (cut < MAX_SEGMENT_CHARS / 4) cut = MAX_SEGMENT_CHARS
+            if (remaining[cut - 1].isHighSurrogate()) cut--
             val piece = remaining.substring(0, cut).trim()
             if (piece.isNotEmpty()) out += piece
             remaining = remaining.substring(cut).trimStart()

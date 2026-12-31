@@ -17,6 +17,38 @@
       "waitForSelector": []
     },
     {
+      "name": "雪球",
+      "hostPattern": "(^|\\.)xueqiu\\.com$",
+      "enabled": true,
+      "titleSelector": [".article__bd__title", ".article__title", "h1"],
+      "contentSelector": [".article__bd__detail", ".article__bd__content", ".status-content"],
+      "removeSelectors": [".article__bd__info", ".article__ft", ".user-card", ".status-actions", ".comment-list"],
+      "waitForSelector": [".article__bd__detail", ".article__bd__content", ".status-content"]
+    },
+    {
+      "name": "知乎回答",
+      "hostPattern": "^(www\\.|m\\.)?zhihu\\.com$",
+      "enabled": true,
+      "titleSelector": [".QuestionHeader-title", ".Question-title", "h1"],
+      "contentSelector": [
+        ".QuestionAnswer-content .RichContent-inner",
+        ".QuestionAnswer-content .RichText.ztext",
+        ".AnswerItem .RichContent-inner",
+        ".AnswerItem .RichText.ztext"
+      ],
+      "removeSelectors": [".AuthorInfo", ".ContentItem-time", ".ContentItem-actions", ".RichContent-actions", ".Comments-container"],
+      "waitForSelector": [".AnswerItem .RichContent-inner", ".QuestionAnswer-content .RichText.ztext"]
+    },
+    {
+      "name": "知乎专栏",
+      "hostPattern": "^zhuanlan\\.zhihu\\.com$",
+      "enabled": true,
+      "titleSelector": [".Post-Title", "h1"],
+      "contentSelector": [".Post-RichText", ".Post-RichTextContainer .RichText.ztext", ".Post-RichTextContainer"],
+      "removeSelectors": [".AuthorInfo", ".ContentItem-time", ".ContentItem-actions", ".Post-Header", ".Post-Sub", ".Comments-container"],
+      "waitForSelector": [".Post-RichText", ".Post-RichTextContainer"]
+    },
+    {
       "name": "微信公众号",
       "hostPattern": "^mp\\.weixin\\.qq\\.com$",
       "urlPattern": "mp\\.weixin\\.qq\\.com/s/",

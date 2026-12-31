@@ -1,65 +1,44 @@
 package com.cnife.listenreader.l2
 
-object ScriptChunker {
+internal object ScriptChunker {
+    private const val MAX_CHUNK_CHARS = 8000
+    private const val FIRST_PREFIX_CHARS = 4
+    private const val HARD_BREAKS = "。！？.!?；;，,、"
 
-    const val MAX_CHUNK_CHARS = 8000
-
-    fun chunk(markdown: String, maxChars: Int = MAX_CHUNK_CHARS): List<String> {
-        require(maxChars > 0) { "maxChars 必须为正数" }
-        val normalized = markdown.replace("\r\n", "\n").replace('\r', '\n').trim()
-        if (normalized.isEmpty()) return emptyList()
-
-        val chunks = mutableListOf<String>()
-        val current = StringBuilder()
+    fun chunk(markdown: String): List<List<String>> {
+        val chunks = mutableListOf<List<String>>()
+        var blocks = mutableListOf<String>()
+        var length = 0
 
         fun flush() {
-            val text = current.toString().trim()
-            if (text.isNotEmpty()) chunks += text
-            current.clear()
+            if (blocks.isEmpty()) return
+            chunks += blocks
+            blocks = mutableListOf()
+            length = 0
         }
 
-        for (block in splitBlocks(normalized)) {
-            if (block.length > maxChars) {
+        for (line in markdown.lineSequence()) {
+            val text = line.trim()
+            if (text.isEmpty()) continue
+            var start = 0
+            while (text.length - start > MAX_CHUNK_CHARS - FIRST_PREFIX_CHARS) {
                 flush()
-                chunks += hardSplit(block, maxChars)
-                continue
+                val limit = start + MAX_CHUNK_CHARS - FIRST_PREFIX_CHARS
+                var cut = limit
+                while (cut > start + MAX_CHUNK_CHARS / 2 && text[cut - 1] !in HARD_BREAKS) cut--
+                if (cut <= start + MAX_CHUNK_CHARS / 2) cut = limit
+                if (text[cut - 1].isHighSurrogate()) cut--
+                chunks += listOf(text.substring(start, cut))
+                start = cut
             }
-            val separator = if (current.isEmpty()) 0 else 2
-            if (current.length + separator + block.length > maxChars) flush()
-            if (current.isNotEmpty()) current.append("\n\n")
-            current.append(block)
+            val block = text.substring(start).trimStart()
+            if (block.isEmpty()) continue
+            val prefixLength = if (blocks.isEmpty()) FIRST_PREFIX_CHARS else blocks.size.toString().length + 4
+            if (length + prefixLength + block.length > MAX_CHUNK_CHARS) flush()
+            length += (if (blocks.isEmpty()) FIRST_PREFIX_CHARS else prefixLength) + block.length
+            blocks += block
         }
         flush()
         return chunks
     }
-
-    private fun splitBlocks(text: String): List<String> =
-        text.split(Regex("\n\\s*\n"))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
-    private fun hardSplit(text: String, maxChars: Int): List<String> {
-        val out = mutableListOf<String>()
-        var rest = text
-        while (rest.length > maxChars) {
-            val window = rest.substring(0, maxChars)
-            var cut = maxChars
-            for (k in window.indices.reversed()) {
-                if (window[k] in HARD_BREAKS) {
-                    cut = k + 1
-                    break
-                }
-            }
-            if (cut < maxChars / 2) cut = maxChars
-            val piece = rest.substring(0, cut).trim()
-            if (piece.isNotEmpty()) out += piece
-            rest = rest.substring(cut).trimStart()
-        }
-        if (rest.isNotEmpty()) out += rest.trim()
-        return out
-    }
-
-    private val HARD_BREAKS = charArrayOf(
-        '\n', '。', '！', '？', '.', '!', '?', '；', ';', '，', ',', '、',
-    )
 }

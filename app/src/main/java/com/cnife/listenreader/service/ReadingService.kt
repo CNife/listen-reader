@@ -8,7 +8,6 @@ import com.cnife.listenreader.model.L2Status
 import com.cnife.listenreader.model.LibraryFilter
 import com.cnife.listenreader.model.LibraryItem
 import com.cnife.listenreader.model.LlmDefaults
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.SegmentDraft
 import com.cnife.listenreader.model.SegmentKind
 import com.cnife.listenreader.model.SegmentationSource
@@ -65,7 +64,6 @@ interface ReadingService {
 
     fun saveStepFunKey(key: String)
     fun saveQwenKey(key: String)
-    fun saveSelfConfig(endpoint: String, key: String)
     fun clearTtsCredential(vendor: TtsVendor)
     fun saveLlmConfig(endpoint: String, key: String, model: String)
     fun clearLlmKey()
@@ -73,7 +71,7 @@ interface ReadingService {
     fun setPrefetchCount(count: Int)
     fun testStepFun()
     fun testQwen()
-    fun testSelf()
+    fun testMili()
     fun testLlm()
     fun previewVoice(voiceId: String)
     fun clearOldAudioTracks()
@@ -184,15 +182,13 @@ data class SettingsState(
     val voice: String = Voices.DEFAULT,
     val stepFunKeyConfigured: Boolean = false,
     val qwenKeyConfigured: Boolean = false,
-    val selfEndpoint: String = SelfDefaults.BASE_URL,
-    val selfKeyConfigured: Boolean = false,
     val llmEndpoint: String = LlmDefaults.ENDPOINT,
     val llmModel: String = LlmDefaults.MODEL,
     val llmKeyConfigured: Boolean = false,
     val prefetchCount: Int = 6,
     val stepFunTest: TestState = TestState.Idle,
     val qwenTest: TestState = TestState.Idle,
-    val selfTest: TestState = TestState.Idle,
+    val miliTest: TestState = TestState.Idle,
     val llmTest: TestState = TestState.Idle,
     val storage: StorageUsage = StorageUsage(0, 0),
     val isClearing: Boolean = false,
@@ -208,8 +204,8 @@ data class SettingsState(
     val activeTtsKeyConfigured: Boolean
         get() = when (TtsModels.vendorOf(ttsModel)) {
             TtsVendor.QWEN -> qwenKeyConfigured
-            TtsVendor.SELF -> selfEndpoint.isNotBlank()
             TtsVendor.STEPFUN -> stepFunKeyConfigured
+            TtsVendor.MILI -> true
         }
 
     val activeVendorName: String

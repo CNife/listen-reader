@@ -26,6 +26,7 @@ import com.cnife.listenreader.service.AudioTrackInfo
 import com.cnife.listenreader.service.PlayerSegment
 import com.cnife.listenreader.service.PlayerState
 import com.cnife.listenreader.service.ReadingService
+import com.cnife.listenreader.service.SettingsState
 import com.cnife.listenreader.testing.FakeReadingService
 import com.cnife.listenreader.ui.player.PlayerScreen
 import com.cnife.listenreader.ui.theme.ListenReaderTheme
@@ -176,7 +177,10 @@ class PlayerScreenTest {
 
     @Test
     fun `voice entry opens the voice sheet`() {
-        val service = FakeReadingService(initialPlayer = playerState())
+        val service = FakeReadingService(
+            initialPlayer = playerState(),
+            initialSettings = SettingsState(ttsModel = TtsModels.MINI, voice = Voices.WENROU),
+        )
         setPlayerScreen(service)
 
         composeRule.onNodeWithTag("player-voice").performClick()

@@ -120,7 +120,7 @@ $V/scripts/state.sh | jq '.settings.update.ignored'         # true
 
 - `query` 与 `filter` 保存在服务层，不会因为去播放页/设置页再回来而重置；但搜索框展开态 `searchExpanded` 是 `LibraryScreen` 局部状态，从子页面返回后会被收起，此时树里没有 `清除搜索` 按钮。开始一组断言前先 `hs tap "全部"`；若需清空残留搜索词，先点页眉 `搜索` 展开再点一次 `搜索`（或直接点无结果态的 `清除筛选`）。
 - 搜索框收起后筛选标签与资源行整体上移，`hs tap "网页"` 若命中收起前的旧坐标会误点下方的资源行；收起搜索框后先 `sleep 2` 并 `hs ui` 刷新树再点下方标签。
-- `clear_state` 会同时清空 `DEBUG_PREFS` 并将 `stepFunEndpoint` / `qwenEndpoint` / `updateEndpoint` 重置回生产默认值、清除自建服务配置，且不重置 `query`/`filter`。同会话验证空态应通过界面 `删除` 完成；如确需调用 `clear_state`，之后必须重新 `configure` 指向 mock（必要时重启应用），否则后续 TTS/更新验证会丢失 mock 端点。
+- `clear_state` 会同时清空 `DEBUG_PREFS` 并将 `stepFunEndpoint` / `qwenEndpoint` / `updateEndpoint` 重置回生产默认值，且不重置 `query`/`filter`。同会话验证空态应通过界面 `删除` 完成；如确需调用 `clear_state`，之后必须重新 `configure` 指向 mock（必要时重启应用），否则后续 TTS/更新验证会丢失 mock 端点。
 - `继续收听` 卡片标题和资源行标题是两段同名文字（`验证种子文章`）；`hs tap "验证种子文章"` 命中其中较优的一个，两者都进播放页。需要区分时用 `hs ui` 的行坐标点。
 - 搜索输入框展开后，列表与图标整体下移；填空后 `hs ui` 常常还返回上一帧（没有 `清除搜索`），下一次调用才会更新。`hs tap "清除搜索" --retries 5 --retry-delay 500` 比一次 tap 稳。
 - `删除` 同时是行内图标和弹窗确认按钮的文字。第一次点开弹窗，第二次点确认；有多个资源时先确认行坐标，避免删错。

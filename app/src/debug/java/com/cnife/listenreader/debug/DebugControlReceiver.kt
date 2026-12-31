@@ -148,17 +148,6 @@ internal object DebugCommands {
                 applyUpdateEndpoint(updateChecker, normalized)
             }
         }
-        if (hasAny(intent, "self_endpoint", "self_key")) {
-            val endpoint = (intent.getStringExtra("self_endpoint") ?: settingsStore.selfEndpoint())
-                .trim()
-                .trimEnd('/')
-            val key = if (intent.hasExtra("self_key")) {
-                intent.getStringExtra("self_key")?.trim()?.takeIf { it.isNotEmpty() }
-            } else {
-                settingsStore.selfKey()
-            }
-            settingsStore.setSelfConfig(endpoint, key)
-        }
         intent.getStringExtra("stepfun_key")?.let { settingsStore.setStepFunKey(it) }
         intent.getStringExtra("qwen_key")?.let { settingsStore.setQwenKey(it) }
         if (hasAny(intent, "llm_endpoint", "llm_model", "llm_key")) {
@@ -256,7 +245,6 @@ internal object DebugCommands {
         applyEndpoint(synthesizer, StepFunDefaults.BASE_URL)
         applyQwenEndpoint(synthesizer, QwenDefaults.BASE_URL)
         applyUpdateEndpoint(updateChecker, GitHubReleaseChecker.RELEASE_API_URL)
-        settingsStore.setSelfConfig("", null)
         readingService.refreshLibrary()
         return result("clear_state", ok = true, error = null)
     }

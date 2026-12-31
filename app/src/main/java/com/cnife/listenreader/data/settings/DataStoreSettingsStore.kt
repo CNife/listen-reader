@@ -2,6 +2,7 @@ package com.cnife.listenreader.data.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -11,7 +12,6 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.cnife.listenreader.model.LlmDefaults
-import com.cnife.listenreader.model.SelfDefaults
 import com.cnife.listenreader.model.ThemeMode
 import com.cnife.listenreader.model.TtsModels
 import com.cnife.listenreader.model.Voices
@@ -20,6 +20,7 @@ import com.cnife.listenreader.service.ports.RemoteRelease
 import com.cnife.listenreader.service.ports.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by
@@ -30,18 +31,31 @@ class DataStoreSettingsStore(
     private val keyStore: EncryptedKeyStore = EncryptedKeyStore(),
 ) : SettingsStore {
 
-    override val settings: Flow<AppSettings> = dataStore.data.map { it.toAppSettings(keyStore) }
+    override val settings: Flow<AppSettings> = flow {
+        migrateLegacyTtsDefaults()
+        dataStore.data.map { it.toAppSettings(keyStore) }.collect { emit(it) }
+    }
+
+    private suspend fun migrateLegacyTtsDefaults() {
+        dataStore.edit { prefs -> prefs.applyLegacyTtsMigration() }
+    }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[Keys.THEME] = mode.name }
     }
 
     override suspend fun setTtsModel(model: String) {
-        dataStore.edit { it[Keys.TTS_MODEL] = model }
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.TTS_MODEL] = model
+        }
     }
 
     override suspend fun setVoice(voice: String) {
-        dataStore.edit { it[Keys.VOICE] = voice }
+        dataStore.edit { prefs ->
+            prefs.applyLegacyTtsMigration()
+            prefs[Keys.VOICE] = voice
+        }
     }
 
     override suspend fun setPrefetchCount(count: Int) {
@@ -78,28 +92,6 @@ class DataStoreSettingsStore(
     override suspend fun qwenKey(): String? =
         keyStore.decrypt(dataStore.data.first()[Keys.QWEN_KEY])
 
-    override suspend fun setSelfConfig(endpoint: String, key: String?) {
-        val trimmedEndpoint = endpoint.trim().trimEnd('/')
-        val trimmedKey = key?.takeIf { it.isNotBlank() }?.trim()
-        val encrypted = trimmedKey?.let { keyStore.encrypt(it) }
-        if (trimmedKey != null && encrypted == null) {
-            throw IllegalStateException("无法加密自建服务 Key")
-        }
-        dataStore.edit { prefs ->
-            if (trimmedEndpoint.isEmpty()) {
-                prefs.remove(Keys.SELF_ENDPOINT)
-            } else {
-                prefs[Keys.SELF_ENDPOINT] = trimmedEndpoint
-            }
-            if (encrypted == null) prefs.remove(Keys.SELF_KEY) else prefs[Keys.SELF_KEY] = encrypted
-        }
-    }
-
-    override suspend fun selfEndpoint(): String =
-        dataStore.data.first()[Keys.SELF_ENDPOINT]?.takeIf { it.isNotBlank() } ?: SelfDefaults.BASE_URL
-
-    override suspend fun selfKey(): String? =
-        keyStore.decrypt(dataStore.data.first()[Keys.SELF_KEY])
     override suspend fun setLlmConfig(endpoint: String, model: String, key: String?) {
         val trimmed = key?.takeIf { it.isNotBlank() }?.trim()
         val encrypted = trimmed?.let { keyStore.encrypt(it) }
@@ -158,8 +150,6 @@ private object Keys {
     val LLM_MODEL = stringPreferencesKey("llmModel")
     val STEPFUN_KEY = stringPreferencesKey("stepFunKeyEncrypted")
     val QWEN_KEY = stringPreferencesKey("qwenKeyEncrypted")
-    val SELF_ENDPOINT = stringPreferencesKey("selfEndpoint")
-    val SELF_KEY = stringPreferencesKey("selfKeyEncrypted")
     val LLM_KEY = stringPreferencesKey("llmKeyEncrypted")
     val AUTO_CHECK_UPDATE = booleanPreferencesKey("autoCheckUpdate")
     val LAST_UPDATE_CHECK = longPreferencesKey("lastUpdateCheckAt")
@@ -167,6 +157,15 @@ private object Keys {
     val RELEASE_URL = stringPreferencesKey("knownReleaseUrl")
     val RELEASE_NOTES = stringPreferencesKey("knownReleaseNotes")
     val IGNORED_UPDATE_VERSION = stringPreferencesKey("ignoredUpdateVersion")
+    val MILI_DEFAULT_MIGRATED = booleanPreferencesKey("ttsMiliDefaultMigratedV1")
+}
+
+private fun MutablePreferences.applyLegacyTtsMigration() {
+    if (this[Keys.MILI_DEFAULT_MIGRATED] != true) {
+        this[Keys.TTS_MODEL] = TtsModels.MILI_ZH_EN_V03
+        this[Keys.VOICE] = Voices.LINXI
+        this[Keys.MILI_DEFAULT_MIGRATED] = true
+    }
 }
 
 private fun Preferences.toAppSettings(keyStore: EncryptedKeyStore): AppSettings {
@@ -185,8 +184,6 @@ private fun Preferences.toAppSettings(keyStore: EncryptedKeyStore): AppSettings 
         llmModel = this[Keys.LLM_MODEL] ?: LlmDefaults.MODEL,
         stepFunKeyConfigured = keyStore.decrypt(this[Keys.STEPFUN_KEY]) != null,
         qwenKeyConfigured = keyStore.decrypt(this[Keys.QWEN_KEY]) != null,
-        selfEndpoint = this[Keys.SELF_ENDPOINT]?.takeIf { it.isNotBlank() } ?: SelfDefaults.BASE_URL,
-        selfKeyConfigured = keyStore.decrypt(this[Keys.SELF_KEY]) != null,
         llmKeyConfigured = keyStore.decrypt(this[Keys.LLM_KEY]) != null,
         autoCheckUpdate = this[Keys.AUTO_CHECK_UPDATE] ?: defaults.autoCheckUpdate,
         lastUpdateCheckAt = this[Keys.LAST_UPDATE_CHECK] ?: defaults.lastUpdateCheckAt,

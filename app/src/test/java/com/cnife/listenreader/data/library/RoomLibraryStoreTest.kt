@@ -310,6 +310,28 @@ class RoomLibraryStoreTest {
 
     }
 
+    @Test
+    fun `audioFile writes wav for mili tracks and reads historical mp3 files`() = runBlocking {
+        val id = "r1"
+        store.createResource(resource(id), TEXT_BODY, null)
+        val baseTrack = store.getTracks(id).single()
+        val miliFile = store.audioFile(id, baseTrack.id, 0, TtsModels.MILI_ZH_EN_V03)
+        assertEquals("0.wav", miliFile.name)
+        miliFile.parentFile?.mkdirs()
+        miliFile.writeText("wave")
+
+        val historicalMp3 = File(miliFile.parentFile, "1.mp3").apply { writeText("mp3") }
+        assertEquals(historicalMp3, store.audioFile(id, baseTrack.id, 1, TtsModels.MILI_ZH_EN_V03))
+        assertEquals(historicalMp3, store.audioFile(id, baseTrack.id, 1, TtsModels.MINI))
+
+        val cloudFile = store.audioFile(id, baseTrack.id, 2, TtsModels.MINI)
+        assertEquals("2.mp3", cloudFile.name)
+
+        store.deleteResource(id)
+        assertFalse(miliFile.exists())
+        assertFalse(historicalMp3.exists())
+    }
+
     private fun resource(
         id: String,
         title: String = "文章标题",

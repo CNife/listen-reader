@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface PlaybackEngine {
     val state: StateFlow<PlaybackEngineState>
-    suspend fun prepare(file: File, startPositionMs: Long = 0)
+    suspend fun prepare(file: File, startPositionMs: Long, mediaId: String)
     fun play()
     fun pause()
     fun setSpeed(speed: Float)
@@ -17,5 +17,5 @@ sealed interface PlaybackEngineState {
     data object Preparing : PlaybackEngineState
     data class Ready(val durationMs: Long, val isPlaying: Boolean, val positionMs: Long) : PlaybackEngineState
     data class Ended(val durationMs: Long) : PlaybackEngineState
-    data class Error(val message: String) : PlaybackEngineState
+    data class Error(val message: String, val mediaId: String) : PlaybackEngineState
 }

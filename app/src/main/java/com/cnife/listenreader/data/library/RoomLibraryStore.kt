@@ -114,6 +114,10 @@ class RoomLibraryStore(
             }
         }
 
+    override suspend fun updateTitle(resourceId: String, title: String) {
+        dao.updateTitle(resourceId, title)
+    }
+
     override suspend fun updateProgress(resourceId: String, segmentIndex: Int, positionMs: Long) {
         withContext(ioDispatcher) { dao.updateProgress(resourceId, segmentIndex, positionMs) }
     }
@@ -307,7 +311,6 @@ private fun LibraryItemRow.toResource(): Resource = Resource(
 private fun LibraryItemRow.toItem(): LibraryItem = toResource().toLibraryItem(
     LibraryItemStats(
         segmentCount = segmentCount,
-        readyClipCount = readyClipCount,
         durationMs = durationMs,
     ),
 )

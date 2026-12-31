@@ -100,7 +100,6 @@ data class LibraryItemRow(
     val createdAt: Long,
     val activeTrackId: String?,
     val segmentCount: Int,
-    val readyClipCount: Int,
     val durationMs: Long,
 )
 

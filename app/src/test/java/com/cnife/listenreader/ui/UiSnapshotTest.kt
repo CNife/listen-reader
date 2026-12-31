@@ -97,12 +97,12 @@ class UiSnapshotTest {
                 initialLibrary = LibraryState(
                     isLoading = false,
                     items = listOf(
-                        libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 5, true),
-                        libraryItem("r2", "被折叠的公众号文章", SourceKind.URL, "微信公众号", 9, false),
-                        libraryItem("r3", "粘贴的深读笔记", SourceKind.TEXT, "粘贴文本", 4, true),
-                        libraryItem("r4", "从文件导入的长文", SourceKind.FILE, "文件", 3, false),
+                        libraryItem("r1", "通勤路上的阅读笔记：在有限的时间里，如何从长篇技术文章中找到最值得反复收听的段落", SourceKind.URL, "example.com", 5),
+                        libraryItem("r2", "被折叠的公众号文章", SourceKind.URL, "微信公众号", 9),
+                        libraryItem("r3", "粘贴的深读笔记", SourceKind.TEXT, "粘贴文本", 4),
+                        libraryItem("r4", "从文件导入的长文", SourceKind.FILE, "文件", 3),
                     ),
-                    continueListening = libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 5, true)
+                    continueListening = libraryItem("r1", "通勤路上的阅读笔记：在有限的时间里，如何从长篇技术文章中找到最值得反复收听的段落", SourceKind.URL, "example.com", 5)
                         .copy(lastOpenedAt = 1_000L, currentSegmentIndex = 2),
                 ),
                 initialPlayer = PlayerState(
@@ -171,7 +171,7 @@ class UiSnapshotTest {
             FakeReadingService(
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -203,7 +203,7 @@ class UiSnapshotTest {
             FakeReadingService(
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -238,7 +238,7 @@ class UiSnapshotTest {
             FakeReadingService(
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 30, true)),
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 30)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -281,7 +281,7 @@ class UiSnapshotTest {
             FakeReadingService(
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "还没有音频的文章", SourceKind.TEXT, "粘贴文本", 3, false)),
+                    items = listOf(libraryItem("r1", "还没有音频的文章", SourceKind.TEXT, "粘贴文本", 3)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -304,7 +304,7 @@ class UiSnapshotTest {
             FakeReadingService(
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -329,7 +329,7 @@ class UiSnapshotTest {
         val service = FakeReadingService(
             initialLibrary = LibraryState(
                 isLoading = false,
-                items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4)),
             ),
             initialPlayer = PlayerState(
                 resourceId = "r1",
@@ -473,7 +473,7 @@ class UiSnapshotTest {
                 initialSettings = SettingsState(themeMode = ThemeMode.DARK),
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -529,7 +529,7 @@ class UiSnapshotTest {
                 initialSettings = SettingsState(themeMode = ThemeMode.DARK),
                 initialLibrary = LibraryState(
                     isLoading = false,
-                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4, true)),
+                    items = listOf(libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 4)),
                 ),
                 initialPlayer = PlayerState(
                     resourceId = "r1",
@@ -556,10 +556,10 @@ class UiSnapshotTest {
                 initialLibrary = LibraryState(
                     isLoading = false,
                     items = listOf(
-                        libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 5, true),
-                        libraryItem("r2", "被折叠的公众号文章", SourceKind.URL, "微信公众号", 9, false),
+                        libraryItem("r1", "通勤路上的阅读笔记：在有限的时间里，如何从长篇技术文章中找到最值得反复收听的段落", SourceKind.URL, "example.com", 5),
+                        libraryItem("r2", "被折叠的公众号文章", SourceKind.URL, "微信公众号", 9),
                     ),
-                    continueListening = libraryItem("r1", "在通勤路上听见长文", SourceKind.URL, "example.com", 5, true)
+                    continueListening = libraryItem("r1", "通勤路上的阅读笔记：在有限的时间里，如何从长篇技术文章中找到最值得反复收听的段落", SourceKind.URL, "example.com", 5)
                         .copy(lastOpenedAt = 1_000L, currentSegmentIndex = 2),
                 ),
             ),
@@ -671,7 +671,6 @@ class UiSnapshotTest {
         kind: SourceKind,
         label: String,
         segments: Int,
-        cached: Boolean,
     ) = LibraryItem(
         id = id,
         title = title,
@@ -679,7 +678,6 @@ class UiSnapshotTest {
         sourceLabel = label,
         segmentCount = segments,
         durationMs = segments * 2_000L,
-        hasCachedAudio = cached,
         currentSegmentIndex = 0,
         currentPositionMs = 0,
         lastOpenedAt = 0,

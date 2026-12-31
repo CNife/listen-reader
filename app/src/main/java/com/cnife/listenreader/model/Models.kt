@@ -12,7 +12,11 @@ enum class L2Status { NOT_CONFIGURED, NOT_RUN, RUNNING, SUCCEEDED, FAILED }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-enum class LibraryFilter { ALL, WEB, TEXT, CACHED }
+enum class LibraryFilter(val sourceKind: SourceKind?) {
+    ALL(null), WEB(SourceKind.URL), TEXT(SourceKind.TEXT), FILE(SourceKind.FILE);
+
+    fun matches(item: LibraryItem): Boolean = sourceKind == null || item.sourceKind == sourceKind
+}
 
 data class SegmentDraft(val text: String, val kind: SegmentKind)
 
@@ -64,7 +68,6 @@ data class LibraryItem(
     val sourceLabel: String,
     val segmentCount: Int,
     val durationMs: Long,
-    val hasCachedAudio: Boolean,
     val currentSegmentIndex: Int,
     val currentPositionMs: Long,
     val lastOpenedAt: Long,

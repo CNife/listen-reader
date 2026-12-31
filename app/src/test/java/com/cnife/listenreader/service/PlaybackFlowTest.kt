@@ -174,6 +174,115 @@ class PlaybackFlowTest {
     }
 
     @Test
+    fun `consecutive synthesis failures skip to playable audio and retry repairs the first clip`() = runTest {
+        val h = harness()
+        addThreeSegmentResource(h.store)
+        h.synth.failureFor = { text ->
+            if (text.startsWith("第三")) null else SpeechException(ErrorKind.SERVER, "服务异常")
+        }
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        val player = h.service.player.value
+        assertEquals(2, player.currentIndex)
+        assertTrue(player.isPlaying)
+        assertNull(player.error)
+        assertNull(player.skippedSegment)
+        assertEquals(listOf(ClipStatus.ERROR, ClipStatus.ERROR, ClipStatus.READY), player.segments.map { it.status })
+        assertEquals("2.mp3", h.engine.preparedFile?.name)
+        h.synth.failureFor = null
+        h.service.retrySegment(0)
+        advanceUntilIdle()
+        assertEquals(ClipStatus.READY, h.store.clip(TRACK_ID, 0)?.status)
+        assertEquals(2, h.service.player.value.currentIndex)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `decoder errors retain play intent until the last clip and clear the skip hint on ready`() = runTest {
+        val h = harness(settings = FakeSettingsStore(AppSettings(stepFunKeyConfigured = true, prefetchCount = 0)))
+        addThreeSegmentResource(h.store)
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        h.synth.synthDelayMs = 200
+        for (index in 0..2) {
+            h.engine.emit(PlaybackEngineState.Error("解码失败", h.engine.preparedMediaId))
+            runCurrent()
+            assertEquals(ClipStatus.ERROR, h.store.clip(TRACK_ID, index)?.status)
+            if (index < 2) {
+                assertEquals(index, h.service.player.value.skippedSegment)
+                advanceUntilIdle()
+                assertTrue(h.service.player.value.isPlaying)
+                assertEquals(index + 1, h.service.player.value.currentIndex)
+                assertNull(h.service.player.value.skippedSegment)
+            }
+        }
+        assertFalse(h.service.player.value.isPlaying)
+        assertEquals(2, h.service.player.value.currentIndex)
+        assertEquals(3, h.engine.events.count { it == "play" })
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `delayed decoder errors cannot skip a newly selected segment`() = runTest {
+        val h = harness()
+        addThreeSegmentResource(h.store)
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        val previous = h.engine.preparedMediaId
+        h.service.nextSegment()
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Error("旧语段迟到的错误", previous))
+        advanceUntilIdle()
+        assertEquals(1, h.service.player.value.currentIndex)
+        assertTrue(h.service.player.value.isPlaying)
+        assertEquals(ClipStatus.READY, h.store.clip(TRACK_ID, 1)?.status)
+        assertNull(h.service.player.value.error)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `missing and empty cached files are skipped without resynthesis`() = runTest {
+        val h = harness()
+        val missing = h.store.audioFile(RESOURCE_ID, TRACK_ID, 0).resolveSibling("missing-audio.mp3")
+        val empty = h.store.audioFile(RESOURCE_ID, TRACK_ID, 1).resolveSibling("empty-audio.mp3")
+        empty.parentFile?.mkdirs()
+        empty.writeBytes(byteArrayOf())
+        addThreeSegmentResource(h.store, clips = listOf(testClip(TRACK_ID, 0, missing), testClip(TRACK_ID, 1, empty)))
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        assertEquals(listOf(ClipStatus.ERROR, ClipStatus.ERROR, ClipStatus.READY), h.service.player.value.segments.map { it.status })
+        assertEquals(2, h.service.player.value.currentIndex)
+        assertTrue(h.service.player.value.isPlaying)
+        assertEquals("第三句要朗读的文字。", h.synth.calls.single().text)
+        h.scope.cancel()
+    }
+
+    @Test
+    fun `credential and billing errors stop at the affected segment`() = runTest {
+        for (kind in listOf(ErrorKind.NO_KEY, ErrorKind.AUTH, ErrorKind.BALANCE, ErrorKind.PERMISSION)) {
+            val h = harness(synth = FakeSpeechSynthesizer(failure = SpeechException(kind, "请检查配置")))
+            addThreeSegmentResource(h.store)
+            h.service.openResource(RESOURCE_ID)
+            advanceUntilIdle()
+            h.service.play()
+            advanceUntilIdle()
+            assertEquals(0, h.service.player.value.currentIndex)
+            assertFalse(h.service.player.value.isPlaying)
+            assertEquals(kind, h.service.player.value.error?.kind)
+            assertEquals(1, h.synth.calls.size)
+            h.scope.cancel()
+        }
+    }
+
+    @Test
     fun `play without a StepFun key shows NO_KEY guidance and does not synthesize`() = runTest {
         val store = FakeLibraryStore()
         addThreeSegmentResource(store)

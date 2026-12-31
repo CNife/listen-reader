@@ -100,7 +100,6 @@ class FakeLibraryStore(
         val item = resource.toLibraryItem(
             LibraryItemStats(
                 segmentCount = segments.size,
-                readyClipCount = readyClips.size,
                 durationMs = readyClips.sumOf { it.durationMs },
             ),
         )
@@ -136,6 +135,12 @@ class FakeLibraryStore(
         savedSegments = segments.ifEmpty { RuleSegmenter.segment(resource.title, sourceText) }
         createCount++
         return resource.id
+    }
+
+    override suspend fun updateTitle(resourceId: String, title: String) {
+        val updated = resources[resourceId]?.copy(title = title) ?: return
+        resources[resourceId] = updated
+        upsertItem(updated)
     }
 
     override suspend fun updateProgress(resourceId: String, segmentIndex: Int, positionMs: Long) {
@@ -430,11 +435,14 @@ class FakeScriptCleaner(
     var testResult: ConnectionTestResult = ConnectionTestResult(false, "not configured"),
     var testError: Throwable? = null,
     var gate: CompletableDeferred<Unit>? = null,
+    var generatedTitle: CompletableDeferred<String?>? = null,
 ) : ScriptCleaner {
 
     val calls = mutableListOf<Pair<String, String>>()
 
     override fun isConfigured(): Boolean = configured
+
+    override suspend fun generateTitle(body: String): String? = generatedTitle?.await()
 
     override suspend fun clean(title: String, markdown: String): CleanResult {
         calls += title to markdown
@@ -510,12 +518,15 @@ class FakePlaybackEngine : PlaybackEngine {
     override val state: StateFlow<PlaybackEngineState> = engineState.asStateFlow()
 
     var preparedFile: File? = null
+    lateinit var preparedMediaId: String
+        private set
     var preparedStartMs: Long = 0L
     var readyDurationMs: Long = 0L
     var playbackSpeed: Float = 1.0f
     val events = mutableListOf<String>()
 
-    override suspend fun prepare(file: File, startPositionMs: Long) {
+    override suspend fun prepare(file: File, startPositionMs: Long, mediaId: String) {
+        preparedMediaId = mediaId
         preparedFile = file
         preparedStartMs = startPositionMs
         events += "prepare"

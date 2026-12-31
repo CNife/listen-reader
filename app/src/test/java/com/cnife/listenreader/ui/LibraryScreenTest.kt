@@ -137,24 +137,24 @@ class LibraryScreenTest {
                 items = listOf(
                     item("web", "网页文章", kind = SourceKind.URL),
                     item("text", "粘贴文章", kind = SourceKind.TEXT),
-                    item("cached", "缓存文章", cached = true),
+                    item("file", "文件文章", kind = SourceKind.FILE),
                 ),
             ),
         )
         show(service)
 
-        composeRule.onNodeWithTag("library-filter-CACHED").performClick()
+        composeRule.onNodeWithTag("library-filter-FILE").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(LibraryFilter.CACHED, service.library.value.filter)
-        composeRule.onNodeWithTag("library-filter-CACHED").assertIsSelected()
-        composeRule.onNodeWithText("缓存文章").assertIsDisplayed()
+        assertEquals(LibraryFilter.FILE, service.library.value.filter)
+        composeRule.onNodeWithTag("library-filter-FILE").assertIsSelected()
+        composeRule.onNodeWithText("文件文章").assertIsDisplayed()
         composeRule.onNodeWithText("网页文章").assertDoesNotExist()
         composeRule.onNodeWithText("粘贴文章").assertDoesNotExist()
     }
 
     @Test
-    fun `text filter label covers pasted text and files`() {
+    fun `text filter shows only pasted text`() {
         val service = FakeReadingService(
             initialLibrary = LibraryState(
                 isLoading = false,
@@ -172,7 +172,7 @@ class LibraryScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(LibraryFilter.TEXT, service.library.value.filter)
-        composeRule.onNodeWithText("导入的文件").assertIsDisplayed()
+        composeRule.onNodeWithText("导入的文件").assertDoesNotExist()
         composeRule.onNodeWithText("粘贴文章").assertIsDisplayed()
         composeRule.onNodeWithText("网页文章").assertDoesNotExist()
     }
@@ -285,7 +285,6 @@ class LibraryScreenTest {
         kind: SourceKind = SourceKind.TEXT,
         index: Int = 0,
         segmentCount: Int = 5,
-        cached: Boolean = false,
         lastOpenedAt: Long = 0,
         createdAt: Long = 1_000L,
     ) = LibraryItem(
@@ -299,7 +298,6 @@ class LibraryScreenTest {
         },
         segmentCount = segmentCount,
         durationMs = 0,
-        hasCachedAudio = cached,
         currentSegmentIndex = index,
         currentPositionMs = 0,
         lastOpenedAt = lastOpenedAt,

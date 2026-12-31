@@ -136,7 +136,7 @@ class RoomLibraryStoreTest {
     }
 
     @Test
-    fun `hasCachedAudio requires every segment of the active track to be ready`() = runBlocking {
+    fun `library duration counts only ready clips of the active track`() = runBlocking {
         val id = "r1"
         store.createResource(resource(id), TEXT_BODY, null)
         val track = store.getTracks(id).single()
@@ -157,14 +157,13 @@ class RoomLibraryStoreTest {
         }
 
         var item = store.observeItems().first().single()
-        assertTrue(item.hasCachedAudio)
         assertEquals(segments.size * 1_000L, item.durationMs)
 
         store.upsertClip(
             AudioClip("clip-0", track.id, 0, null, 0, ClipStatus.ERROR, "boom"),
         )
         item = store.observeItems().first().single()
-        assertFalse(item.hasCachedAudio)
+        assertEquals((segments.size - 1) * 1_000L, item.durationMs)
     }
 
     @Test
@@ -330,6 +329,40 @@ class RoomLibraryStoreTest {
         store.deleteResource(id)
         assertFalse(miliFile.exists())
         assertFalse(historicalMp3.exists())
+    }
+
+    @Test
+    fun `upgrading a version one library replaces only legacy pasted titles once`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val path = tempFolder.newFolder("migration").resolve("library.db").absolutePath
+        suspend fun withDatabase(block: suspend (ListenReaderDatabase) -> Unit) {
+            val database = Room.databaseBuilder(context, ListenReaderDatabase::class.java, path)
+                .allowMainThreadQueries().addMigrations(ListenReaderDatabase.migrateTitles).build()
+            try {
+                block(database)
+            } finally {
+                database.close()
+            }
+        }
+        val drafts = listOf(SegmentDraft("> 历史首句！还有下一句。", SegmentKind.PARAGRAPH))
+        withDatabase { old ->
+            val library = RoomLibraryStore(old, filesDir, settingsStore)
+            library.createResource(resource("legacy", title = "粘贴文本"), TEXT_BODY, null, drafts)
+            library.createResource(resource("named", title = "保留原题"), TEXT_BODY, null, drafts)
+            library.createResource(resource("file", title = "粘贴文本", kind = SourceKind.FILE), TEXT_BODY, null, drafts)
+            old.openHelper.writableDatabase.version = 1
+        }
+        withDatabase { upgraded ->
+            val library = RoomLibraryStore(upgraded, filesDir, settingsStore)
+            assertEquals("历史首句", library.getResource("legacy")?.title)
+            assertEquals(drafts.first().text, library.getSegments("legacy").single().text)
+            assertEquals("保留原题", library.getResource("named")?.title)
+            assertEquals("粘贴文本", library.getResource("file")?.title)
+            library.updateTitle("legacy", "粘贴文本")
+        }
+        withDatabase { current ->
+            assertEquals("粘贴文本", current.libraryDao().resource("legacy")?.title)
+        }
     }
 
     private fun resource(

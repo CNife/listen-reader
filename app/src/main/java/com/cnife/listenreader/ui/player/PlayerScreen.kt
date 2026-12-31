@@ -300,6 +300,14 @@ fun PlayerScreen(
                 }
             }
             if (state.resourceId != null) {
+                state.skippedSegment?.let { index ->
+                    Text(
+                        text = "第 ${index + 1} 段朗读失败，已跳过",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MetaOnCanvas,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
                 PlayerDock(
                     state = state,
                     onPlayPause = service::togglePlay,

@@ -129,6 +129,7 @@ data class PlayerState(
     val sleepTimerRemainingMs: Long? = null,
     val activeTrack: AudioTrackInfo? = null,
     val follow: Boolean = true,
+    val skippedSegment: Int? = null,
     val error: UiError? = null,
 )
 
@@ -183,7 +184,7 @@ data class PreviewState(
     val sourceUrl: String? = null,
     val byline: String? = null,
     val publishedAt: String? = null,
-    val titleFromFileName: Boolean = false,
+    val speakTitle: Boolean = true,
 )
 
 data class SettingsState(

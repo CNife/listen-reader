@@ -18,6 +18,9 @@ interface LibraryDao {
     @Query("SELECT * FROM resources")
     suspend fun resources(): List<ResourceEntity>
 
+    @Query("UPDATE resources SET title = :title WHERE id = :resourceId")
+    suspend fun updateTitle(resourceId: String, title: String)
+
     @Query("UPDATE resources SET lastOpenedAt = :at WHERE id = :id")
     suspend fun markOpened(id: String, at: Long)
 
@@ -66,9 +69,6 @@ interface LibraryDao {
                r.createdAt AS createdAt,
                r.activeTrackId AS activeTrackId,
                (SELECT COUNT(*) FROM segments s WHERE s.resourceId = r.id) AS segmentCount,
-               (SELECT COUNT(*) FROM audio_clips c
-                    INNER JOIN audio_tracks t ON c.trackId = t.id
-                    WHERE t.resourceId = r.id AND t.id = r.activeTrackId AND c.status = 'READY') AS readyClipCount,
                (SELECT COALESCE(SUM(c.durationMs), 0) FROM audio_clips c
                     INNER JOIN audio_tracks t ON c.trackId = t.id
                     WHERE t.resourceId = r.id AND t.id = r.activeTrackId AND c.status = 'READY') AS durationMs

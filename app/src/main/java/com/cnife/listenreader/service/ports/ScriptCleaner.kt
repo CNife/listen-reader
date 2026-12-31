@@ -4,6 +4,7 @@ import com.cnife.listenreader.model.SegmentDraft
 
 interface ScriptCleaner {
     fun isConfigured(): Boolean
+    suspend fun generateTitle(body: String): String?
     suspend fun clean(title: String, markdown: String): CleanResult
     suspend fun testConnection(): ConnectionTestResult
 }

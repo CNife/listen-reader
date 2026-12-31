@@ -53,6 +53,25 @@ class LlmScriptCleanerTest {
     }
 
     @Test
+    fun `title generation uses the entire short text or both ends with a reasoning budget`() = runBlocking {
+        configure()
+        val cleaner = newCleaner()
+        val start = "始".repeat(2_999) + "𠮷"
+        val end = "终".repeat(1_000)
+        for (text in listOf("短文", start + end, start + "略" + end)) {
+            server.enqueue(jsonResponse(completionBody("生成标题")))
+            assertEquals("生成标题", cleaner.generateTitle(text))
+            val payload = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            assertEquals("2048", payload.getValue("max_tokens").jsonPrimitive.content)
+            val message = payload.getValue("messages").jsonArray.last().jsonObject
+            assertEquals(text.replace("略", ""), message.getValue("content").jsonPrimitive.content)
+        }
+        server.enqueue(jsonResponse("").setResponseCode(500))
+        assertEquals(null, cleaner.generateTitle("失败"))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
     fun `filters numbered blocks and segments retained text locally`() = runBlocking {
         configure()
         val cleaner = newCleaner()

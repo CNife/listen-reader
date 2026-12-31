@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = android.app.Application::class)
+@Config(application = android.app.Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class SleepTimerUiTest {
 
     @get:Rule
@@ -64,7 +64,8 @@ class SleepTimerUiTest {
         composeRule.waitForIdle()
 
         assertEquals(15, service.sleepTimerChanges.last())
-        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("睡眠定时 15:00")
+        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("睡眠定时")
+        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("15:00")
     }
 
     @Test
@@ -77,13 +78,13 @@ class SleepTimerUiTest {
         )
         setPlayerScreen(service)
 
-        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("睡眠定时 4:59")
+        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("4:59")
 
         composeRule.onNodeWithTag("player-sleep-timer").performClick()
         composeRule.onNodeWithTag("sleep-cancel").performClick()
         composeRule.waitForIdle()
 
         assertEquals(null, service.sleepTimerChanges.last())
-        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("睡眠定时")
+        composeRule.onNodeWithTag("player-sleep-timer").assertTextContains("未开启")
     }
 }

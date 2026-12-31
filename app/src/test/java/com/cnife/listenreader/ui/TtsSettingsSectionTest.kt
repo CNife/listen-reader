@@ -148,6 +148,7 @@ class TtsSettingsSectionTest {
         composeRule.onNodeWithTag("tts-current-voice").assertTextContains("林溪")
         composeRule.onNodeWithTag("tts-voice-button").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("voice-vendor-MILI").assertDoesNotExist()
         composeRule.onNodeWithTag("voice-option-${Voices.SUQING}")
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()

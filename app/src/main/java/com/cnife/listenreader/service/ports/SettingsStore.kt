@@ -11,6 +11,7 @@ interface SettingsStore {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setTtsModel(model: String)
     suspend fun setVoice(voice: String)
+    suspend fun setVoiceSelection(model: String, voice: String)
     suspend fun setPrefetchCount(count: Int)
     suspend fun setPlaybackSpeed(speed: Float)
     suspend fun setStepFunKey(key: String)

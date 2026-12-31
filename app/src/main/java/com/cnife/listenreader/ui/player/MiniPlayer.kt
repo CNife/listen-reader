@@ -1,13 +1,10 @@
 package com.cnife.listenreader.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,28 +29,38 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cnife.listenreader.model.TtsModels
+import com.cnife.listenreader.model.TtsVendor
 import com.cnife.listenreader.model.Voices
+import com.cnife.listenreader.service.PlayerSegment
 import com.cnife.listenreader.service.PlayerState
+import com.cnife.listenreader.service.playbackDurationMs
 import com.cnife.listenreader.ui.components.PlaybackProgress
 import com.cnife.listenreader.ui.theme.CurrentBg
 import com.cnife.listenreader.ui.theme.Hairline
 import com.cnife.listenreader.ui.theme.Ink
 import com.cnife.listenreader.ui.theme.Link
-import com.cnife.listenreader.ui.theme.LrPillShape
 import com.cnife.listenreader.ui.theme.LrSheetShape
+import com.cnife.listenreader.ui.theme.LrUtilityShape
 import com.cnife.listenreader.ui.theme.Meta
 import com.cnife.listenreader.ui.theme.OnPrimary
 import com.cnife.listenreader.ui.theme.Primary
+import com.cnife.listenreader.ui.theme.Scrim
 import com.cnife.listenreader.ui.theme.Surface as CardSurface
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.math.roundToLong
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerDock(
     state: PlayerState,
@@ -64,18 +71,27 @@ fun PlayerDock(
     onToggleFollow: () -> Unit,
     onSleepTimer: (Int?) -> Unit,
     onVoiceClick: () -> Unit,
+    onSeekSegment: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val total = state.totalDurationMs
     val segmentStart = state.segments
         .take(state.currentIndex)
-        .sumOf { segmentProgressMs(it) }
+        .sumOf { it.playbackDurationMs() }
     val elapsed = segmentStart + state.positionInSegmentMs
     val progress = if (total > 0) (elapsed.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val seekable = total > 0 && state.segments.isNotEmpty()
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = 12.dp,
+                shape = LrSheetShape,
+                clip = false,
+                ambientColor = Scrim,
+                spotColor = Scrim,
+            )
             .background(CardSurface, LrSheetShape)
             .testTag("mini-player"),
     ) {
@@ -83,12 +99,11 @@ fun PlayerDock(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
                     .height(1.dp)
                     .background(Hairline),
             )
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -100,6 +115,20 @@ fun PlayerDock(
                 }
                 PlaybackProgress(
                     progress = progress,
+                    onSeek = if (seekable) {
+                        { fraction -> onSeekSegment(seekSegmentIndex(state.segments, fraction, total)) }
+                    } else {
+                        null
+                    },
+                    seekLabel = if (seekable) {
+                        { fraction ->
+                            val targetMs = (total * fraction.coerceIn(0f, 1f)).roundToLong().coerceIn(0L, total)
+                            val targetIndex = seekSegmentIndex(state.segments, fraction, total)
+                            "${formatTime(targetMs)} · 第 ${targetIndex + 1} 段"
+                        }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.testTag("player-progress"),
                 )
                 Row(
@@ -121,6 +150,7 @@ fun PlayerDock(
                     Box(
                         modifier = Modifier
                             .size(56.dp)
+                            .clip(CircleShape)
                             .background(Primary, CircleShape)
                             .clickable(role = Role.Button, onClick = onPlayPause)
                             .testTag("player-hero-play"),
@@ -144,31 +174,6 @@ fun PlayerDock(
                         )
                     }
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PlayerPill(
-                        text = "${formatSpeed(state.speed)}×",
-                        onClick = onSpeedClick,
-                        active = false,
-                        testTag = "player-speed",
-                    )
-                    PlayerPill(
-                        text = Voices.DISPLAY[state.activeTrack?.voice] ?: "音色",
-                        onClick = onVoiceClick,
-                        active = false,
-                        testTag = "player-voice",
-                    )
-                    PlayerPill(
-                        text = if (state.follow) "跟随朗读" else "自由浏览",
-                        onClick = onToggleFollow,
-                        active = state.follow,
-                        testTag = "player-follow",
-                    )
-                    SleepTimerButton(state = state, onSelectMinutes = onSleepTimer)
-                }
                 if (state.isPreparing) {
                     Text(
                         text = "正在合成…",
@@ -177,42 +182,88 @@ fun PlayerDock(
                         modifier = Modifier.testTag("player-preparing"),
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    DockTool(
+                        value = "${formatSpeed(state.speed)}×",
+                        label = "倍速",
+                        active = !isDefaultSpeed(state.speed),
+                        onClick = onSpeedClick,
+                        testTag = "player-speed",
+                        modifier = Modifier.weight(1f),
+                    )
+                    DockTool(
+                        value = Voices.DISPLAY[state.activeTrack?.voice] ?: "音色",
+                        label = state.activeTrack?.model?.let { vendorShortName(TtsModels.vendorOf(it)) } ?: "未选择",
+                        active = false,
+                        onClick = onVoiceClick,
+                        testTag = "player-voice",
+                        modifier = Modifier.weight(1f),
+                    )
+                    DockTool(
+                        value = if (state.follow) "跟随朗读" else "自由浏览",
+                        label = "跟随",
+                        active = state.follow,
+                        onClick = onToggleFollow,
+                        testTag = "player-follow",
+                        modifier = Modifier.weight(1f),
+                    )
+                    SleepTimerButton(
+                        state = state,
+                        onSelectMinutes = onSleepTimer,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-internal fun PlayerPill(
-    text: String,
+internal fun DockTool(
+    value: String,
+    label: String,
     onClick: () -> Unit,
     active: Boolean,
     testTag: String,
     modifier: Modifier = Modifier,
-    textTag: String? = null,
+    valueTag: String? = null,
 ) {
-    Box(
+    Column(
         modifier = modifier
-            .heightIn(min = 40.dp)
-            .background(if (active) CurrentBg else CardSurface, LrPillShape)
+            .heightIn(min = 52.dp)
+            .clip(LrUtilityShape)
             .then(
                 if (active) {
-                    Modifier
+                    Modifier.background(CurrentBg, LrUtilityShape)
                 } else {
-                    Modifier.border(1.dp, Hairline, LrPillShape)
+                    Modifier
                 },
             )
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
             .testTag(testTag),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = text,
+            text = value,
             style = MaterialTheme.typography.labelMedium,
             color = if (active) Link else Ink,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            modifier = Modifier.let { if (textTag != null) it.testTag(textTag) else it },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (active) Link else Meta,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -226,8 +277,29 @@ private fun tabularTime(): TextStyle = MaterialTheme.typography.bodySmall.copy(
     color = Meta,
 )
 
-private fun segmentProgressMs(segment: com.cnife.listenreader.service.PlayerSegment): Long =
-    if (segment.durationMs > 0) segment.durationMs else 0L
+private fun seekSegmentIndex(
+    segments: List<PlayerSegment>,
+    fraction: Float,
+    totalMs: Long,
+): Int {
+    if (segments.isEmpty()) return 0
+    val target = (totalMs * fraction.coerceIn(0f, 1f)).roundToLong()
+    var accumulated = 0L
+    for (segment in segments) {
+        val duration = segment.playbackDurationMs()
+        if (target < accumulated + duration) return segment.index
+        accumulated += duration
+    }
+    return segments.last().index
+}
+
+internal fun vendorShortName(vendor: TtsVendor): String = when (vendor) {
+    TtsVendor.MILI -> "本地"
+    TtsVendor.STEPFUN -> "StepFun"
+    TtsVendor.QWEN -> "千问"
+}
+
+internal fun isDefaultSpeed(speed: Float): Boolean = abs(speed - 1.0f) < 0.001f
 
 internal fun formatTime(ms: Long): String {
     val totalSeconds = (ms.coerceAtLeast(0) / 1000).toInt()
@@ -237,11 +309,4 @@ internal fun formatTime(ms: Long): String {
 }
 
 internal fun formatSpeed(speed: Float): String =
-    if (speed % 1f == 0f) speed.toInt().toString() else "%.2f".format(Locale.US, speed).trimEnd('0')
-
-internal val SPEED_STEPS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-
-internal fun nextSpeed(current: Float): Float {
-    val index = SPEED_STEPS.indexOfFirst { kotlin.math.abs(it - current) < 0.001f }
-    return SPEED_STEPS[(index + 1).mod(SPEED_STEPS.size)]
-}
+    "%.1f".format(Locale.US, round(speed * 10f) / 10f)

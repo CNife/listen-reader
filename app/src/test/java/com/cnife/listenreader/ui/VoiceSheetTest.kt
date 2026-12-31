@@ -2,6 +2,7 @@ package com.cnife.listenreader.ui
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,13 +17,14 @@ import com.cnife.listenreader.service.StorageUsage
 import com.cnife.listenreader.ui.player.VoiceSheetContent
 import com.cnife.listenreader.ui.theme.ListenReaderTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(application = Application::class)
+@Config(application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class VoiceSheetTest {
 
     @get:Rule
@@ -31,16 +33,22 @@ class VoiceSheetTest {
     private fun setContent(
         state: SettingsState = SettingsState(),
         selectedVoice: String = Voices.DEFAULT,
-    ): Pair<MutableList<String>, MutableList<String>> {
-        val selected = mutableListOf<String>()
-        val previewed = mutableListOf<String>()
+        selectedModel: String = state.ttsModel,
+        showVendorTabs: Boolean = true,
+        onOpenSettings: (() -> Unit)? = null,
+    ): Pair<MutableList<Pair<String, String>>, MutableList<Pair<String, String>>> {
+        val selected = mutableListOf<Pair<String, String>>()
+        val previewed = mutableListOf<Pair<String, String>>()
         composeRule.setContent {
             ListenReaderTheme {
                 VoiceSheetContent(
                     selectedVoice = selectedVoice,
+                    selectedModel = selectedModel,
                     state = state,
-                    onSelect = { selected += it },
-                    onPreview = { previewed += it },
+                    showVendorTabs = showVendorTabs,
+                    onSelect = { model, voice -> selected += model to voice },
+                    onPreview = { model, voice -> previewed += model to voice },
+                    onOpenSettings = onOpenSettings,
                 )
             }
         }
@@ -48,7 +56,7 @@ class VoiceSheetTest {
     }
 
     @Test
-    fun `mili voices render with linxi selected by default`() {
+    fun `mili voices render with linxi selected by default and vendor tabs visible`() {
         setContent()
 
         assertEquals(3, Voices.entriesForModel(TtsModels.MILI_ZH_EN_V03).size)
@@ -56,7 +64,9 @@ class VoiceSheetTest {
         composeRule.onNodeWithText("林溪").assertIsDisplayed()
         composeRule.onNodeWithText("苏晴").assertIsDisplayed()
         composeRule.onNodeWithText("陆川").assertIsDisplayed()
-        composeRule.onNodeWithText("当前模型：${TtsModels.MILI_ZH_EN_V03}").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-vendor-MILI").assertIsSelected()
+        composeRule.onNodeWithTag("voice-vendor-STEPFUN").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-vendor-QWEN").assertIsDisplayed()
     }
 
     @Test
@@ -71,7 +81,7 @@ class VoiceSheetTest {
         composeRule.onNodeWithText("磁性男声").assertIsDisplayed()
         composeRule.onNodeWithText("元气少女").assertIsDisplayed()
         composeRule.onNodeWithText("邻家姐姐").assertIsDisplayed()
-        composeRule.onNodeWithText("当前模型：${TtsModels.MINI}").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-vendor-STEPFUN").assertIsSelected()
         composeRule.onNodeWithTag("voice-option-zhixingjiejie").performScrollTo().assertIsDisplayed()
     }
 
@@ -83,7 +93,7 @@ class VoiceSheetTest {
         )
 
         assertEquals(12, Voices.entriesForModel(TtsModels.QWEN_FLASH).size)
-        composeRule.onNodeWithText("当前模型：${TtsModels.QWEN_FLASH}").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-vendor-QWEN").assertIsSelected()
         composeRule.onNodeWithText("龙安风悦").assertIsDisplayed()
         composeRule.onNodeWithTag("voice-option-${Voices.LONGANHUAN}")
             .performScrollTo()
@@ -92,7 +102,7 @@ class VoiceSheetTest {
     }
 
     @Test
-    fun `selecting a voice and previewing it invoke the callbacks`() {
+    fun `selecting a voice and previewing it invoke the callbacks with the browsed model`() {
         val (selected, previewed) = setContent(
             state = SettingsState(ttsModel = TtsModels.MINI, voice = Voices.WENROU),
             selectedVoice = Voices.WENROU,
@@ -102,8 +112,71 @@ class VoiceSheetTest {
         composeRule.onNodeWithTag("voice-preview-${Voices.YUANQI}").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf(Voices.LINJIA), selected)
-        assertEquals(listOf(Voices.YUANQI), previewed)
+        assertEquals(listOf(TtsModels.MINI to Voices.LINJIA), selected)
+        assertEquals(listOf(TtsModels.MINI to Voices.YUANQI), previewed)
+    }
+
+    @Test
+    fun `switching vendor tab browses another provider and previews with that model`() {
+        val (selected, previewed) = setContent()
+
+        composeRule.onNodeWithTag("voice-vendor-QWEN").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("voice-option-${Voices.LINXI}").assertDoesNotExist()
+        composeRule.onNodeWithText("龙安风悦").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-option-${Voices.LONGANFENGYUE}").assertIsNotSelected()
+        composeRule.onNodeWithTag("voice-preview-${Voices.LONGANFENGYUE}").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(selected.isEmpty())
+        assertEquals(listOf(TtsModels.QWEN_FLASH to Voices.LONGANFENGYUE), previewed)
+
+        composeRule.onNodeWithTag("voice-option-${Voices.LONGANFENGYUE}").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(TtsModels.QWEN_FLASH to Voices.LONGANFENGYUE), selected)
+    }
+
+    @Test
+    fun `unconfigured cloud vendor shows a key warning with a settings shortcut`() {
+        var openedSettings = false
+        setContent(onOpenSettings = { openedSettings = true })
+
+        composeRule.onNodeWithTag("voice-vendor-STEPFUN").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("voice-key-warning").assertIsDisplayed()
+        composeRule.onNodeWithText("StepFun 尚未配置 Key").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice-go-settings").performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(openedSettings)
+    }
+
+    @Test
+    fun `configured cloud vendor shows no key warning`() {
+        setContent(
+            state = SettingsState(
+                ttsModel = TtsModels.MILI_ZH_EN_V03,
+                voice = Voices.LINXI,
+                stepFunKeyConfigured = true,
+            ),
+        )
+
+        composeRule.onNodeWithTag("voice-vendor-STEPFUN").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("voice-key-warning").assertDoesNotExist()
+        composeRule.onNodeWithText("温柔女声").assertIsDisplayed()
+    }
+
+    @Test
+    fun `settings reuse hides the vendor tabs`() {
+        setContent(showVendorTabs = false)
+
+        composeRule.onNodeWithTag("voice-vendor-MILI").assertDoesNotExist()
+        composeRule.onNodeWithTag("voice-option-${Voices.LINXI}").assertIsSelected()
     }
 
     @Test
@@ -112,6 +185,7 @@ class VoiceSheetTest {
             state = SettingsState(
                 ttsModel = TtsModels.MINI,
                 voice = Voices.CIXING,
+                stepFunKeyConfigured = true,
                 isAuditioning = true,
                 auditionVoice = Voices.CIXING,
                 auditionError = "需要联网合成，请联网后重试",

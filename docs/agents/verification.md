@@ -27,10 +27,12 @@ ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk} \
 | `capture-url-dark.png` | 深色主题网页采集页空 URL 态 |
 | `preview-l2-success.png` | 采集预览页，L2 清洗成功状态条 + 分段草稿 |
 | `preview-dark.png` | 深色主题采集预览页 |
-| `player-active.png` | 播放页，当前语段用淡蓝底 + 蓝色左边条标出 |
+| `player-active.png` | 播放页，当前语段用齐边圆角淡蓝底 + Medium 字重标出，底部为 4 列工具栏 |
+| `speed-sheet.png` | 倍速滑块弹层（0.5×–2.0×，右上角恢复 1×） |
+| `player-scrolled.png` | 播放页滚动后：顶部标题与段数进度淡入，底部渐隐与「回到第 N 段」召回胶囊 |
 | `player-dark.png` | 深色主题播放页（夜色当前句与暗色播放坞） |
 | `player-no-key.png` | 播放页无音频状态 |
-| `voice-sheet.png` | 音色选择弹层 |
+| `voice-sheet.png` | 音色选择弹层（顶部三供应商切换 tab + 状态圆点） |
 | `voice-sheet-dark.png` | 深色主题音色选择弹层 |
 | `settings-top.png` | 设置页顶部：当前朗读服务、凭据表单与播放偏好 |
 | `settings-dark.png` | 深色主题设置页（服务摘要、凭据表单与播放偏好） |

@@ -260,6 +260,10 @@ class FakeSettingsStore(
         state.update { it.copy(voice = voice) }
     }
 
+    override suspend fun setVoiceSelection(model: String, voice: String) {
+        state.update { it.copy(ttsModel = model, voice = voice) }
+    }
+
     override suspend fun setPrefetchCount(count: Int) {
         state.update { it.copy(prefetchCount = count) }
     }

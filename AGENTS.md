@@ -5,7 +5,7 @@
 ## 工作区
 
 - 门禁单一入口见 `justfile`：提交前运行 `just check-fast`（`.githooks/pre-commit` 调同一脚本；Gradle 同步时自动写入 `core.hooksPath`，也可运行 `just setup`），推送或合入前运行 `just check-full`（含 `ael-check`）；`gh signoff` 要求提交已推送且会写入远端状态，因此在 `check-full` 之外单独执行。
-- 交付走功能分支 + PR：`just check-full` 通过并推送功能分支后执行 `gh signoff` 完成本地签核；CI 见 `.github/workflows/ci.yml`（`check-fast`、`lint`、`test`、`build`、`ael` 并行任务，另有 `.github/dependabot.yml` 依赖巡检），main 分支保护已要求这些检查与 `signoff` 必需检查，经潭渊批准后合并。
+- 交付走功能分支 + PR：`just check-full` 通过并推送功能分支后执行 `gh signoff` 完成本地签核；CI 见 `.github/workflows/ci.yml`（PR 与 main push 跑 `check-fast`、`ael`，`lint`、`test`、`build` 仅在合入 main 后的 push CI 运行，另有 `.github/dependabot.yml` 依赖巡检），main 必需检查为 `check-fast`、`ael` 与 `signoff`，经潭渊批准后合并。
 - 发版推 `vX.Y.Z` tag，由 `.github/workflows/release.yml` 构建校验并发布 GitHub Release；流程细则见 `docs/agents/release.md`。
 - `README.md` 面向用户，仅在显式文档任务或发版前集中修订，不随代码 PR 顺手修改。
 

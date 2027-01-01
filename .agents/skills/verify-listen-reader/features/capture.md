@@ -7,9 +7,11 @@
 - 网页模式：`网页链接` 标签、URL 输入框（占位 `https://…`）、`打开` 按钮（空提交内联提示 `请输入网址`）、内嵌 WebView（不可用时兜底 `网页视图不可用`）、工具栏 `网页后退` / `刷新` / 当前 host、主按钮 `提取正文`（无 URL 或提取中禁用，提取中显示 `正在提取…`）。
 - 网页空态：`输入网址，页面会在这里打开。`、副标题 `提取后进入预览，可以修改标题和正文。`、三步提示 `打开网页，生成离线快照` / `提取正文，切分为朗读文稿` / `预览编辑后保存，开始朗读`。
 - 网页状态与错误态：页面加载中 `正在加载网页… N%`；正文提取中状态行默认显示 `正在提取正文…`，L3 自动展开时显示 `正在展开全文…（第 N 轮）`；需要人工操作时 `需要操作` + 说明；页面加载失败 `无法打开` + `重试`（重新加载）；提取失败或非 `http`/`https` 网址（`仅支持 http/https 网址`）显示 `提取失败` + `重试`（重新提取）；正文可能不完整时显示 `正文可能不完整` + `使用页面全文`（切换后显示 `已使用页面全文`）。
+- 网页提取模板 `app/src/main/assets/extract/templates.json`（v2）覆盖通用网页、微信公众号、雪球、知乎回答、知乎专栏等；其中雪球/知乎模板按 `location.host` 匹配，`127.0.0.1` 下的 mock fixture 不会触发这些模板，只走通用/可读性提取。
 - 文本模式：`正文` 标题、`从文件导入`、多行粘贴框（占位 `把文章或段落粘贴到这里`）、主按钮 `预览`；空提交提示 `请先粘贴要朗读的文本`。
 - 文件导入走系统 DocumentsUI 文件选择器（MIME 过滤 `text/*`、`application/octet-stream`，支持 `.txt` 与 `.md`/`.markdown`，上限 100 MB）；读取成功跳过手动点 `预览` 直接跳转预览页（返回栈仍保留采集页），读取失败停留在采集页并在输入框下方显示错误文案。
 - 系统分享入口（`ACTION_SEND`）：接收外部 `text/*` 与 `application/octet-stream` 分享；带 `content://` 文件流时直达文件预览，含 `http`/`https` 链接的文本自动进入网页采集并加载，纯文本直达文本预览。
+- 本地规则分段（#67 起作为 L2 失败回退与初始预览）：`RuleSegmenter` 只把 `。！？!?；;…` 当句末符，英文 `.` 不是句末符；单句超过 220 字再切长，短于 12 字会并入相邻句。标题是否进入朗读段由来源与操作决定。
 
 ## How to get to it (user POV)
 
@@ -17,7 +19,7 @@
 
 ## Driving it with hs
 
-先按 `README.md` 完成会话初始化（导出 `SERIAL`、`ADB`、`MOCK_PORT` 与 `V`）。
+先按 `README.md` 完成会话初始化（`eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"` 并设置 `V=.agents/skills/verify-listen-reader`）。
 
 进入采集、验证空网址提示，并确认锚点（不要用 `hs tap "网页"` 在资料库里找入口，那里也有同名筛选标签）：
 
@@ -30,10 +32,10 @@ $V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
 # URL, "", null, null
 hs tap "打开"
 sleep 2
-hs ui | grep "请输入网址"                           # 空网址内联提示
+hs ui >/dev/null; hs ui | grep "请输入网址"          # 空网址内联提示
 ```
 
-文本模式空提交拦截与正常文本采集（正文与预期分段数是固定的）：
+文本模式空提交拦截与正常文本采集（当前 mock 返回旧版 LLM JSON，L2 恒为 `FAILED`，按规则分段）：
 
 ```bash
 hs tap "粘贴文本"
@@ -45,11 +47,13 @@ sleep 2
 hs ui | grep "请先粘贴要朗读的文本"                 # 内联错误提示，仍停留在采集页
 $V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'   # null, null（dump_state.capture 无 preview 字段）
 
-hs fill 'class=EditText' 'Verification run drives real UI via hs. Second sentence triggers mock LLM segmentation.'
+hs tap "把文章或段落粘贴到这里"                     # 先聚焦输入框，避免 set_text-rejected
+hs fill 'class=EditText' '第一段足够长的句子内容。第二句用于验证规则分段。'
 hs tap "预览"
-sleep 4
-$V/scripts/state.sh | jq '.capture | {mode,l2Status,previewSegmentCount}'   # TEXT, SUCCEEDED, 3
-hs ui | grep -E "87 字 · 3 句|已清洗，3 段|保存"
+sleep 5
+$V/scripts/state.sh | jq '.capture | {mode,l2Status,previewSegmentCount,savedResourceId}'
+# TEXT, FAILED, 2, null
+hs ui >/dev/null; hs ui | grep -E "24 字 · 2 句 · 来源：粘贴文本|LLM 清洗失败|保存（按规则分段）"
 ```
 
 从预览退回采集页（仍停在文本标签）并验证文件导入：
@@ -64,18 +68,12 @@ printf '文件导入验证样本。第二句用于确认导入后进入预览。
 hs tap "从文件导入"
 sleep 3
 hs ui >/dev/null
-hs ui | grep -E "Recent files|No items|Show roots"  # DocumentsUI 打开，Recent 可能为空
-hs tap "Show roots"
-sleep 2
-hs ui >/dev/null                                    # 等抽屉动画落稳后再点 Downloads
-hs tap "Downloads"
-sleep 3
-hs ui >/dev/null
-hs ui | grep "lr-verify-sample.txt"                 # 文件出现在 Downloads
+hs ui | grep -E "lr-verify-sample.txt|Show roots|Recent"   # DocumentsUI 可能直接停在 Downloads；否则用 Show roots → Downloads
 hs tap "lr-verify-sample.txt"
 sleep 4
-$V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'   # TEXT, "", SUCCEEDED, 4
-hs ui | grep -E "文件|lr-verify-sample|24 字 · 4 句"
+$V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
+# TEXT, "", FAILED, 1
+hs ui >/dev/null; hs ui | grep -E "文件|lr-verify-sample|24 字 · 1 句 · 来源：文件|LLM 清洗失败"
 ```
 
 退回采集页切回网页标签（自动重置 `mode=URL`），验证网页采集（mock 公众号 fixture）：
@@ -98,8 +96,8 @@ hs ui | grep -E "网页后退|刷新|127.0.0.1"           # 页面加载后才�
 $V/scripts/state.sh | jq '.capture | {mode,url,isExtracting}'   # mode=URL, url=…, false
 hs tap "提取正文"
 sleep 6
-$V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'   # SUCCEEDED, 12
-hs ui | grep -E "把通勤时间变成阅读时间|315 字 · 12 句|LLM 清洗"
+$V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'   # FAILED, 10
+hs ui >/dev/null; hs ui | grep -E "把通勤时间变成阅读时间|315 字 · 10 句 · 来源：127.0.0.1|保存（按规则分段）"
 ```
 
 两级返回丢弃（预览 → 采集 → 资料库）：
@@ -115,15 +113,28 @@ $V/scripts/state.sh | jq '.capture.mode'            # IDLE（在采集页点返�
 hs ui | grep "听我读"                               # 回到资料库
 ```
 
+系统分享纯文本（可选，直达文本预览）：
+
+```bash
+$ADB shell am start -a android.intent.action.SEND -t text/plain \
+  --es android.intent.extra.TEXT '分享验证正文。第二句用于确认直达预览。' \
+  -n "$PKG/com.cnife.listenreader.MainActivity"
+sleep 4
+$V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
+# TEXT, 分享正文, FAILED, 1（两句短句被 RuleSegmenter 合并为 1 段）
+```
+
 ## Gotchas
 
 - 默认标签是 `网页`。`粘贴文本` 在资料库里也出现在「继续收听」卡片的副标题（如 4 段种子为 `粘贴文本 · 25%`）和资源行副标题（`粘贴文本 · 刚刚`）里；只有在采集页锚点（`网页链接` / `从文件导入`）出现后才能点标签。
 - 从 `网页` 切到 `粘贴文本` 只切换本地 `textMode`，`dump_state.capture.mode` 仍维持 `URL`，直到点击非空 `预览` 或完成 `从文件导入` 才变为 `TEXT`。粘贴文本进入预览后 `capture.url` 保存输入文本，文件导入的 `capture.url` 为 `""`。
 - `dump_state.capture` 只导出 `mode`、`url`、`isExtracting`、`l2Status`、`previewSegmentCount`、`savedResourceId`、`error`，没有 `preview` 字段；断言未生成预览应检查 `l2Status == null` 且 `previewSegmentCount == null`。
 - 预览页 `返回` 只执行 `popBackStack()` 回到采集页，不调用 `discardCapture()`；若前面已有旧预览，未重置就测空提交时 `l2Status`/`previewSegmentCount` 仍会保留旧值。在采集页再点一次 `返回` 才会丢弃并回资料库。
-- `hs ui` 与真实界面有延迟；刚点完 `添加内容`、切标签或展开 DocumentsUI 抽屉时，先 `sleep` 并刷新 `hs ui` 再填/点。`hs fill 'class=EditText'` 是原子设置，中文可靠；`hs type` 走按键，非 ASCII 不建议。
-- 文件选择器的 `Recent files` 对 `adb shell` 推入的文件显示 `No items`（MediaStore 未索引）；必须 `Show roots` → 等抽屉落稳 → `Downloads`。`*[text="Downloads"]` 这类精确选择器在 DocumentsUI 里不稳，直接 `hs tap "Downloads"`。
+- `hs ui` 与真实界面有延迟；刚点完 `添加内容`、切标签或展开 DocumentsUI 抽屉时，先 `sleep` 并刷新 `hs ui` 再填/点。`hs fill 'class=EditText'` 是原子设置，中文可靠；若返回 `set_text-rejected` 或焦点未建立，先 `hs tap` 占位文案/输入框再 fill。`hs type` 走按键，非 ASCII 不建议。
+- 文件选择器可能直接停在 Downloads 并显示 `/sdcard/Download/lr-verify-sample.txt`；若停在 `Recent files` 且显示 `No items`（MediaStore 未索引），用 `Show roots` → 等抽屉落稳 → `Downloads`。`*[text="Downloads"]` 这类精确选择器在 DocumentsUI 里不稳，直接 `hs tap "Downloads"`。
 - 文件导入成功会跳过手动点 `预览` 直接跳到预览页（但返回栈仍保留采集页）；`capture.mode` 是 `TEXT`、`capture.url` 为空。
 - WebView 走明文 HTTP；应用 manifest 允许 cleartext，页面通过 `adb reverse tcp:18080` 取 mock fixture。reverse 不在时会看到 `无法打开`；不要为此改 hosts 或证书。
-- 提取结果的句数/字数由 fixture 与 mock LLM 共同决定；mock LLM 按换行/句号切分，可能把 `标题：（无标题）`、`正文：` 也当成分段（文本模式 3 段就包含这两类行）。fixture 改动后更新这里的断言。
+- 当前仓库共享的 `scripts/mock-server.py` 的 `/v1/chat/completions` 仍返回旧版 `{"title","segments"}` JSON，与 #67 的四字段块索引协议不兼容：标准会话里 L2 恒 `FAILED`，回退本地 `RuleSegmenter` 分段，预览标题还会被 `generateTitle` 覆盖成该 JSON 的前 50 字（含引号/花括号）。所以这里断言的是 `FAILED` + 规则分段段数（文本样本 2 段、文件样本 1 段、公众号 fixture 10 段、分享文本 1 段）；要验证 `SUCCEEDED` + `LLM 清洗` 需另配返回四字段 JSON 的 LLM 端点，见 `preview.md`。
+- 提取结果的句数/字数由 fixture 与规则分段共同决定；`RuleSegmenter` 只认中文/全角终止符与 `…`，英文句号不切句，短句按 12 字阈值合并，因此样本或 fixture 改动后要重新标定这里的断言。
+- #67 新增的雪球/知乎模板按 host 匹配（`xueqiu.com`、`zhihu.com`、`zhuanlan.zhihu.com`），而本技能只能把 `127.0.0.1` 的 mock fixture 交给 WebView，所以这些模板的端到端可达性受限；fixture 存在（`xueqiu.html`、`zhihu-answer.html`、`zhihu-column.html`、`zhihu-unidentified.html`），模板匹配由 `JsExtractorContractTest`（jsdom 传入真实 host）覆盖。
 - 提取正文期间按钮文案会变 `正在提取…`；`dump_state.capture.isExtracting` 是更稳的等待条件。

@@ -381,6 +381,66 @@ class PlaybackFlowTest {
         assertEquals(2, player.currentIndex)
         assertFalse(player.isPlaying)
         assertTrue(h.store.progressWrites.contains(2 to 1_200L))
+        assertTrue(h.engine.events.contains("pause"))
+    }
+
+    @Test
+    fun `navigating away after the last segment ended stays paused`() = runTest {
+        val store = FakeLibraryStore()
+        addThreeSegmentResource(store)
+        val h = harness(store = store)
+        advanceUntilIdle()
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Ended(1_200L))
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Ended(1_200L))
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Ended(1_200L))
+        advanceUntilIdle()
+        assertEquals(1, h.engine.events.count { it == "pause" })
+        val playCount = h.engine.events.count { it == "play" }
+
+        h.service.previousSegment()
+        advanceUntilIdle()
+        assertEquals(1, h.service.player.value.currentIndex)
+        assertFalse(h.service.player.value.isPlaying)
+        assertEquals(playCount, h.engine.events.count { it == "play" })
+
+        h.service.nextSegment()
+        advanceUntilIdle()
+        assertEquals(2, h.service.player.value.currentIndex)
+        assertFalse(h.service.player.value.isPlaying)
+        assertEquals(playCount, h.engine.events.count { it == "play" })
+    }
+
+    @Test
+    fun `playing after the last segment ended restarts it from the beginning`() = runTest {
+        val store = FakeLibraryStore()
+        addThreeSegmentResource(store)
+        val h = harness(store = store)
+        advanceUntilIdle()
+        h.service.openResource(RESOURCE_ID)
+        advanceUntilIdle()
+        h.service.play()
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Ended(1_200L))
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Ended(1_200L))
+        advanceUntilIdle()
+        h.engine.emit(PlaybackEngineState.Ended(1_200L))
+        advanceUntilIdle()
+        assertEquals(1_200L, h.service.player.value.positionInSegmentMs)
+
+        h.service.play()
+        advanceUntilIdle()
+
+        val player = h.service.player.value
+        assertTrue(player.isPlaying)
+        assertEquals(2, player.currentIndex)
+        assertEquals(0L, h.engine.preparedStartMs)
     }
 
     @Test

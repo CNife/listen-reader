@@ -12,7 +12,8 @@
   便于观察预取窗口是否真的并行。
 * ``POST /v1/services/audio/tts/SpeechSynthesizer``：千问非流式 TTS 替身，返回官方
   协议的 JSON（``output.audio.url`` 指向 ``GET /mock-audio/``）。
-* ``POST /v1/chat/completions``：OpenAI 兼容 LLM 替身，返回确定性的朗读分段文本。
+* ``POST /v1/chat/completions``：OpenAI 兼容 LLM 替身，按请求类型返回纯文本标题、
+  ``OK`` 连接测试结果或四字段块索引 JSON（保留全部正文块）。
 * ``GET /fixtures/<name>`` 与 ``GET /mp.weixin.qq.com/s/<name>``：把
   ``app/src/androidTest/assets/fixtures/*.html`` 当网页提供，覆盖通用网页与公众号模板。
 * ``GET /releases/latest``：GitHub Release 替身；``--release-version`` 调版本号，
@@ -41,6 +42,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_FIXTURE = REPO_ROOT / "app/src/androidTest/assets/audio-fixture.mp3"
 FIXTURE_DIR = REPO_ROOT / "app/src/androidTest/assets/fixtures"
+KEEP_ALL = json.dumps(
+    {"drop": [], "headings": [], "quotes": [], "clean": {}}, ensure_ascii=False
+)
 
 
 class Metrics:
@@ -185,8 +189,8 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_llm(self, body: bytes) -> None:
         payload = self._json_body(body)
         METRICS.llm_hit()
-        text = self._llm_input_text(payload)
-        log_line(f"LLM text='{text[:50]}'")
+        kind, user = llm_request(payload)
+        log_line(f"LLM kind={kind} text='{user[:50]}'")
         time.sleep(self.llm_delay_ms / 1000.0)
         response = {
             "id": "chatcmpl-mock",
@@ -196,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
             "choices": [
                 {
                     "index": 0,
-                    "message": {"role": "assistant", "content": mock_script(text)},
+                    "message": {"role": "assistant", "content": llm_reply(kind, user)},
                     "finish_reason": "stop",
                 }
             ],
@@ -244,15 +248,6 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         return parsed if isinstance(parsed, dict) else {}
 
-    @staticmethod
-    def _llm_input_text(payload: dict[str, object]) -> str:
-        messages = payload.get("messages")
-        if isinstance(messages, list):
-            for message in reversed(messages):
-                if isinstance(message, dict) and message.get("role") == "user":
-                    return str(message.get("content", ""))
-        return ""
-
     def _send_json(self, status: int, value: dict[str, object]) -> None:
         self._send_bytes(
             status,
@@ -268,19 +263,40 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
-def mock_script(text: str) -> str:
-    """把输入正文切成确定性朗读分段，模拟 L2 返回的 JSON。"""
-    sentences = [
-        part.strip() for part in text.replace("\n", "。").split("。") if part.strip()
-    ]
-    if not sentences:
-        sentences = ["模拟朗读片段。"]
-    segments = [
-        {"text": sentence + "。", "kind": "paragraph"} for sentence in sentences
-    ]
-    return json.dumps(
-        {"title": "模拟清洗标题", "segments": segments}, ensure_ascii=False
-    )
+def llm_request(payload: dict[str, object]) -> tuple[str, str]:
+    system = ""
+    user = ""
+    messages = payload.get("messages")
+    if isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            role = message.get("role")
+            content = str(message.get("content", ""))
+            if role == "system":
+                system += content
+            elif role == "user":
+                user = content
+    if "连接测试" in system:
+        return "connection", user
+    if "生成一个准确简洁的标题" in system:
+        return "title", user
+    return "clean", user
+
+
+def llm_reply(kind: str, user: str) -> str:
+    if kind == "connection":
+        return "OK"
+    if kind == "title":
+        return mock_title(user)
+    return KEEP_ALL
+
+
+def mock_title(text: str) -> str:
+    collapsed = " ".join(text.split())
+    if not collapsed:
+        return "模拟生成标题"
+    return f"模拟生成标题：{collapsed[:12]}"
 
 
 def main() -> None:

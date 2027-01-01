@@ -3,7 +3,7 @@
     "requirement.byok_tts_playback": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
+          "content_hash": "1619ee33496ebf6c5bad583e8f9b52377809878e25be062b44ee09f30a3a3a02"
         },
         "app/src/test/java/com/cnife/listenreader/tts/MiliSpeechSynthesizerTest.kt": {
           "content_hash": "4e573ffd062643482f7ff04635b4d587173c7bb1ccd2b81b6f4b791b7ca19649"
@@ -19,7 +19,7 @@
     "requirement.dev_verification": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/capture/webview/JsExtractorContractTest.kt": {
-          "content_hash": "2f65250f165eff050ef5d1005d68d9edd9d7f3a1f37098b4ace5095fced6e82d"
+          "content_hash": "c15a0045604e3caebc23c8a9d9f421f6c1286bca3e9f93966e25cee8b9f2f403"
         },
         "app/src/test/java/com/cnife/listenreader/debug/DebugControlReceiverTest.kt": {
           "content_hash": "b6a0ab542c7b6e26b1edacd74b0f77c9f210bf03ee365e57e1cfccb85759b46e"
@@ -79,7 +79,7 @@
           "content_hash": "23f27c6cf1cfaddb65eddc49484928f8bab495d98065432ad8cbc29a36a264be"
         },
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
+          "content_hash": "1619ee33496ebf6c5bad583e8f9b52377809878e25be062b44ee09f30a3a3a02"
         }
       }
     },
@@ -89,14 +89,14 @@
           "content_hash": "f897fee18b543ee58a0482256f3c62cea7e279b8e84a0e5679881eae413318df"
         },
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
+          "content_hash": "1619ee33496ebf6c5bad583e8f9b52377809878e25be062b44ee09f30a3a3a02"
         }
       }
     },
     "invariant.extraction_click_policy_in_kotlin": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/capture/webview/JsExtractorContractTest.kt": {
-          "content_hash": "2f65250f165eff050ef5d1005d68d9edd9d7f3a1f37098b4ace5095fced6e82d"
+          "content_hash": "c15a0045604e3caebc23c8a9d9f421f6c1286bca3e9f93966e25cee8b9f2f403"
         },
         "app/src/test/java/com/cnife/listenreader/capture/webview/L3RulesTest.kt": {
           "content_hash": "a16c145f7adb93839df2efcdda0e93f6883bcd90afb952a41b295e0a16992c02"
@@ -123,7 +123,7 @@
     "invariant.segment_synthesis_isolation": {
       "verifier_files": {
         "app/src/test/java/com/cnife/listenreader/service/PlaybackFlowTest.kt": {
-          "content_hash": "b509d1992eb4b7c19e2b916e1e61407fdf7bb7080d4b2ca570a6009d58f81b5f"
+          "content_hash": "1619ee33496ebf6c5bad583e8f9b52377809878e25be062b44ee09f30a3a3a02"
         },
         "app/src/test/java/com/cnife/listenreader/service/TtsLifecycleTest.kt": {
           "content_hash": "a76b28d50361b783598e71436c52edb4d86bf101e652a30dc7e289231f8686d5"

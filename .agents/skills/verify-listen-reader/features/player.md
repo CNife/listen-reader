@@ -60,6 +60,17 @@ curl -s "http://127.0.0.1:$MOCK_PORT/healthz" | jq --argjson before "$before" '{
 $ADB logcat -d -s MiliTts:I | tail -n 5   # 本地合成日志（设置页测试本地合成时可见 mili synth elapsed_ms=…）
 ```
 
+自然播完末段后的切段与播放行为（引擎已暂停并清除播放意图）：
+
+```bash
+hs tap "上一句"; sleep 1
+$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 2, false
+hs tap "下一句"; sleep 1
+$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 3, false
+hs tap "播放"; sleep 1
+$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 3, true
+```
+
 倍速弹层与恢复：
 
 ```bash
@@ -141,7 +152,7 @@ $V/scripts/state.sh | jq '{player:(.player|{currentIndex,isPlaying,failedClipCou
 
 - 首次进入播放页，如果通知权限没有预授权，会先弹 Android 系统对话框（`Allow 听我读 to send you notifications?`）；`up.sh` 已 `pm grant` 规避。手动跑时点 `Allow` 或 `Don’t allow` 后再继续。
 - `dump_state.player` 导出 `resourceId`、`title`、`currentIndex`、`isPlaying`、`isPreparing`、`segmentCount`、`readyClipCount`、`generatingClipCount`、`failedClipCount`、`error`；不导出 `speed`、`follow`、`sleepTimer*`、`skippedSegment`，这些通过 `hs ui`/截图断言。`isPlaying` 与 `currentIndex` 会随播放自动推进，mock 音频只有约 2 秒，本地 mili 合成完 4 段也会在十几秒内播完；断言要在动作后尽快取或先暂停。
-- 切段（`上一句`/`下一句`/点语段行）按 `wantPlaying` 决定是否续播：显式暂停后切段保持 `isPlaying=false`，播放态切段继续播放；`nextSegment` 在末段不越界，`previousSegment` 在首段不越界。实测发现：自然播完末段后 `isPlaying=false` 但引擎仍可能保持播放意图，此时不先暂停直接点 `上一句`/`下一句` 会开始播放；这是已记录的产品缺口。要断言暂停态切段，先用主按钮暂停。
+- 切段（`上一句`/`下一句`/点语段行）按 `wantPlaying` 决定是否续播：显式暂停后切段保持 `isPlaying=false`，播放态切段继续播放；`nextSegment` 在末段不越界，`previousSegment` 在首段不越界。自然播完末段会暂停引擎并清除播放意图，此时直接点 `上一句`/`下一句` 保持 `isPlaying=false`；直接点中央主按钮从末段开头重新进入播放。
 - 主按钮的 content-desc 依赖播放状态且 `hs ui` 可能滞后，刚点完 `hs tap "暂停"` 可能按旧树找不到；用主按钮坐标（nmtest 当前为 `540 2073`，旧文档的 `540 2105` 已失效）或先 `hs ui` 确认后再操作。
 - 倍速在 #60 后改为滑杆弹层（0.5–2.0 步进 0.1），不再循环点击切换；弹层打开时播放坞按钮不在可点树里，先 `Close sheet`/点弹层外关闭，再操作工具行。滑杆坐标取当次 `hs ui` 或截图。
 - 音色弹层已在播放页内提供三供应商 tab，可直接切 StepFun/千问；模型切换不再只限设置页。点音色行立即切换并关闭弹层；云供应商缺 Key 时弹层显示 `尚未配置 Key` + `去设置`。声音试听在本地 mili 下不发 HTTP；StepFun/千问的试听与 `测试连接` 才计入 `healthz.tts_requests` 和 `mock.log`。

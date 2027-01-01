@@ -252,6 +252,19 @@ class JsExtractorContractTest {
     }
 
     @Test
+    fun hostRestrictedTemplates_doNotMatchLoopbackMockFixtures() {
+        for (fixture in listOf("xueqiu.html", "zhihu-answer.html", "zhihu-column.html")) {
+            withSession(fixture, "http://127.0.0.1:18080/fixtures/$fixture") { session ->
+                val extractor = session.extract().string("extractor")
+                assertFalse("$fixture 不应在 127.0.0.1 触发专属模板：$extractor", extractor.startsWith("template:"))
+            }
+        }
+        withSession("wechat-article.html", "http://127.0.0.1:18080/mp.weixin.qq.com/s/wechat-article.html") { session ->
+            assertEquals("template:微信公众号", session.extract().string("extractor"))
+        }
+    }
+
+    @Test
     fun `harness reports jsdom errors that are not navigation`() {
         withSession("not-implemented.html", "https://example.com/not-implemented") { session ->
             val errors = session.call(buildJsonObject { put("op", "meta") })["consoleErrors"]!!

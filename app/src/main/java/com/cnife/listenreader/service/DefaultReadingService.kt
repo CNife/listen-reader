@@ -964,9 +964,10 @@ class DefaultReadingService(
     override fun play() {
         val state = _player.value
         if (state.resourceId == null || state.segments.isEmpty()) return
+        val positionMs = playbackStartPosition(state.currentIndex, state.positionInSegmentMs)
         wantPlaying = true
-        _player.update { it.copy(isPlaying = true, error = null) }
-        startEnginePlay(state.currentIndex, state.positionInSegmentMs)
+        _player.update { it.copy(isPlaying = true, positionInSegmentMs = positionMs, error = null) }
+        startEnginePlay(state.currentIndex, positionMs)
     }
 
     override fun pause() {
@@ -1746,8 +1747,9 @@ class DefaultReadingService(
         if (file == null || !file.isFile || file.length() == 0L) {
             return UiError("音频文件缺失或为空，请重试朗读", ErrorKind.UNKNOWN, retryable = true)
         }
-        _player.update { it.copy(isPreparing = false) }
-        prepareMedia(file, positionMs)
+        val startMs = playbackStartPosition(index, positionMs)
+        _player.update { it.copy(isPreparing = false, positionInSegmentMs = startMs) }
+        prepareMedia(file, startMs)
         playbackEngine.setSpeed(_player.value.speed)
         if (autoPlay && wantPlaying) {
             playbackEngine.play()
@@ -1982,6 +1984,7 @@ class DefaultReadingService(
         if (index >= state.segments.lastIndex) {
             wantPlaying = false
             _player.update { it.copy(isPlaying = false, positionInSegmentMs = duration) }
+            playbackEngine.pause()
             return
         }
         val next = index + 1
@@ -1989,6 +1992,11 @@ class DefaultReadingService(
         refreshPreparing()
         if (wantPlaying) startEnginePlay(next, 0)
         schedulePrefetch()
+    }
+
+    private fun playbackStartPosition(index: Int, positionMs: Long): Long {
+        val durationMs = _player.value.segments.getOrNull(index)?.durationMs ?: 0L
+        return if (durationMs > 0L && positionMs >= durationMs) 0L else positionMs
     }
 
     private fun persistProgress(index: Int, positionMs: Long) {

@@ -35,7 +35,7 @@ description: 在真实 Android 模拟器上端到端验证 Listen Reader 应用�
 eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"
 ```
 
-它导出 `RUN_DIR`/`EVIDENCE_DIR`、`SERIAL`、`PKG`、`ADB`（`adb -s $SERIAL`）、`HS`、`MOCK_URL`。之后所有读取状态的动作都用同一套广播：
+它导出 `RUN_DIR`/`EVIDENCE_DIR`、`SERIAL`、`DEVICE`、`PKG`、`ADB`（`adb -s $SERIAL`）、`HS`、`MOCK_PORT`、`MOCK_URL`。之后所有读取状态的动作都用同一套广播：
 
 `up.sh` 已在就绪前执行 `hs use`。如果手动重启了模拟器或 daemon 报 `no forwarded daemon`，先运行一次 `hs use`（单设备时自动选中）：`hs --device $SERIAL` 需要 daemon 已经转发到该设备，单独指定 serial 不会自动建立连接。
 
@@ -47,6 +47,8 @@ curl -s "http://127.0.0.1:$MOCK_PORT/healthz"
 
 `state.sh` 内部依次做 `logcat -c`、发 `dump_state` 广播、轮询 `ListenReaderDebug:I` 的最后一行；广播本身是异步的，所以不要用 `am broadcast` 的退出码当结果。需要看原始行时直接读：`$ADB logcat -d -s ListenReaderDebug:I | grep dump_state | tail -n 1`。
 
+默认 TTS 是本地 `mili-tts`（`mili-tts-zh-en-v0.3.0` / 音色 `林溪`），不经过 HTTP；`up.sh` 注入的 mock 端点用于 StepFun/千问、LLM 与更新检查。
+
 `DebugControlReceiver` 只用于三件事：注入端点（`configure`）、种子资源（`seed_resource`）、读快照（`dump_state`），以及起始归零（`clear_state`）。终态必须由真实用户路径产生——不要用内部 setter、不要直接写数据库/偏好来伪造「已经可用」。
 
 驱动一律用 `hs`：
@@ -57,9 +59,11 @@ hs tap "添加内容"                  # 按文字或 content-desc 子串匹配�
 hs find '*[text="添加内容"]'       # 精确匹配单节点；tap 不接受不可点节点
 hs wait "继续收听" --timeout 5000
 hs fill 'class=EditText' '要朗读的文本'   # 原子 ACTION_SET_TEXT，支持中文
-hs tap 541 1770                    # 数字标签必须用当次 hs ui 坐标
+hs tap 712 1816                    # 数字标签必须用实时坐标（hs find 中心或截图）
 hs see "$EVIDENCE_DIR/screen.png"  # 截图
 ```
+
+`hs ui`/`hs find` 的坐标在结果行插入/消失或滚动后可能滞后一帧，`hs tap "文字"` 取实时树；数字标签不能用文字 tap，需用 `hs find` 的中心坐标或截图坐标。部分输入页先点占位文案/输入框聚焦再 `hs fill`，否则可能报 `set_text-rejected`。
 
 选择器约束、导航等待与共享驱动约定见 `features/README.md`；能用 `dump_state` 断言的，不要靠界面文字。
 
@@ -69,7 +73,9 @@ hs see "$EVIDENCE_DIR/screen.png"  # 截图
 
 ### 替身边界
 
-mock server 代替 StepFun/千问 TTS、OpenAI 兼容 LLM 与 GitHub Release；模拟器代替真机。已在本机 `Google sdk_gphone64_x86_64 / Android 15 / API 35` 上验证。真机才会暴露的差异包括：真实 TTS 音色与延迟、真实 TLS/证书与端点鉴权、锁屏/通知栏 MediaSession 样式、系统文件选择器与厂商 ROM 布局、通知权限弹窗文案、性能与内存压力。本技能不验证真实供应商的计费、鉴权失败分支和真实 Release 下载；这些需要另行在真机/真实凭据下补证。
+mock server 代替 StepFun/千问 TTS、OpenAI 兼容 LLM 与 GitHub Release；默认本地 `mili-tts` 由 APK 内置 gguf/JNI 合成，不经过 mock HTTP，只能通过界面文案、`logcat -s MiliTts:I` 与音频缓存文件取证。模拟器代替真机。已在本机 `Google sdk_gphone64_x86_64 / Android 15 / API 35` 上验证。真机才会暴露的差异包括：真实 TTS 音色与延迟、真实 TLS/证书与端点鉴权、锁屏/通知栏 MediaSession 样式、系统文件选择器与厂商 ROM 布局、通知权限弹窗文案、性能与内存压力。本技能不验证真实供应商的计费、鉴权失败分支和真实 Release 下载；这些需要另行在真机/真实凭据下补证。
+
+已知脚本缺口：仓库共享的 `scripts/mock-server.py` 的 `/v1/chat/completions` 仍返回 #67 前的旧格式 `{"title","segments"}`，与当前四字段块索引协议不兼容；标准会话的 L2 清洗恒为 `FAILED` 并回退本地规则分段，预览标题还会被写为该 JSON 的前 50 字。`SUCCEEDED`/`LLM 清洗` 路径需另配返回四字段 JSON 的 LLM 端点；各功能文件按当前实际结果描述断言。
 
 ## Evidence
 
@@ -114,7 +120,7 @@ git status --porcelain               # 不应有源码或构建脚本改动
 | --- | --- | --- |
 | `scripts/up.sh` | 无参数 | 取锁、构建隔离包、起模拟器与 mock、冷启动、注入端点与种子、就绪判定、写证据；锁被占用退出 75 |
 | `scripts/doctor.sh` | 无参数 | 只读体检，`VERDICT: ready/not-ready`，退出 0/1 |
-| `scripts/session.sh` | `eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"` | 输出本次 run 的变量（`RUN_DIR`、`SERIAL`、`PKG`、`ADB`、`HS`、`MOCK_URL`） |
+| `scripts/session.sh` | `eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"` | 输出本次 run 的变量（`RUN_DIR`、`SERIAL`、`DEVICE`、`PKG`、`ADB`、`HS`、`MOCK_PORT`、`MOCK_URL`） |
 | `scripts/state.sh` | `state.sh`，输出交给 `jq` | 发 `dump_state` 广播并打印单行 JSON（会先清 logcat） |
 | `scripts/snap.sh` | `snap.sh <label> [--note "…"]` | 把截图、`hs ui`、`dump_state`、`/healthz`、debug log 写进 `$RUN_DIR/<seq>-<label>/` |
 | `scripts/down.sh` | 无参数 | 只拆本次资源并释放锁，保留证据 |

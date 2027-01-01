@@ -68,8 +68,14 @@ printf '文件导入验证样本。第二句用于确认导入后进入预览。
 hs tap "从文件导入"
 sleep 3
 hs ui >/dev/null
-hs ui | grep -E "lr-verify-sample.txt|Show roots|Recent"   # DocumentsUI 可能直接停在 Downloads；否则用 Show roots → Downloads
-hs tap "lr-verify-sample.txt"
+if hs ui | grep -q "lr-verify-sample.txt"; then    # DocumentsUI 可能直接停在 Downloads
+  hs tap "lr-verify-sample.txt"
+else
+  hs tap "Show roots"; sleep 2; hs ui >/dev/null
+  hs tap "Downloads"; sleep 3; hs ui >/dev/null
+  hs ui | grep "lr-verify-sample.txt"
+  hs tap "lr-verify-sample.txt"
+fi
 sleep 4
 $V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
 # TEXT, "", FAILED, 1

@@ -72,12 +72,15 @@ hs ui | grep "听我读"
 `NOT_CONFIGURED` 分支（清空 `llm_key` 时必须把空串经引号交给远程 shell；测完恢复 mock LLM 配置）：
 
 ```bash
+# 先回到预览页（若已回到资料库，按上一节 添加内容 → 粘贴文本 → 输入文本 → 预览 创建一个预览；
+# 标准 mock 下它会停在 FAILED 并显示「重新清洗」）
 $ADB shell "am broadcast -a com.cnife.listenreader.DEBUG_CONTROL -p $PKG --es cmd configure --es llm_key ''"
 sleep 2
 $V/scripts/state.sh | jq '.settings.llmKeyConfigured'     # false
-# 在预览页点「重新清洗」后断言：
-# $V/scripts/state.sh | jq '.capture.l2Status'          # NOT_CONFIGURED
-# hs ui | grep -E "AI 清洗|未配置|还没有配置 LLM。分段会按规则进行。|去配置|重新清洗|保存（按规则分段）"
+hs tap "重新清洗" --retries 5 --retry-delay 500
+sleep 4
+$V/scripts/state.sh | jq '.capture.l2Status'              # NOT_CONFIGURED
+hs ui >/dev/null; hs ui | grep -E "AI 清洗|未配置|还没有配置 LLM。分段会按规则进行。|去配置|重新清洗|保存（按规则分段）"
 
 $ADB shell "am broadcast -a com.cnife.listenreader.DEBUG_CONTROL -p $PKG --es cmd configure --es llm_key mock-llm-key"
 sleep 2

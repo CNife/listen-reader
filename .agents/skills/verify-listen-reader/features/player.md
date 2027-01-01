@@ -33,7 +33,21 @@ $V/scripts/state.sh | jq '.player | {title,segmentCount,currentIndex,isPlaying}'
 # 验证种子文章, 4, 0, false
 ```
 
-默认本地 mili 播放（不产生 mock TTS 请求；首次合成后 4 段会快速播完）：
+暂停与切段（在刚打开的初始暂停、第 0 段状态先做；显式暂停后切段保持 `isPlaying=false`）：
+
+```bash
+hs tap "播放"; sleep 1
+$V/scripts/state.sh | jq '.player | {isPlaying,currentIndex}'    # true, 0
+hs tap 540 2073                     # 主按钮中心（nmtest 1080×2400；以当次 hs ui/实测坐标为准）
+sleep 1
+$V/scripts/state.sh | jq '.player | {isPlaying,currentIndex}'    # false, 0
+hs tap "上一句"; sleep 1
+$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 保持在 0，false
+hs tap "下一句"; sleep 1
+$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 1, false
+```
+
+默认本地 mili 播放（不产生 mock TTS 请求；首次合成后剩余语段会快速播完）：
 
 ```bash
 before=$(curl -s "http://127.0.0.1:$MOCK_PORT/healthz" | jq .tts_requests)
@@ -44,21 +58,6 @@ $V/scripts/state.sh | jq '.player | {isPlaying,currentIndex,readyClipCount,gener
 curl -s "http://127.0.0.1:$MOCK_PORT/healthz" | jq --argjson before "$before" '{delta:(.tts_requests-$before)}'
 # delta=0
 $ADB logcat -d -s MiliTts:I | tail -n 5   # 本地合成日志（设置页测试本地合成时可见 mili synth elapsed_ms=…）
-```
-
-暂停与切段（显式暂停后切段保持 `isPlaying=false`；自然播完末段后直接切段可能开始播放，见 Gotchas）：
-
-```bash
-# 先把当前段切到第 0 段，再开始并暂停
-for i in 1 2 3; do idx=$($V/scripts/state.sh | jq '.player.currentIndex'); [ "$idx" = 0 ] && break; hs tap "上一句"; sleep 1; done
-hs tap "播放"; sleep 2
-hs tap 540 2073                     # 主按钮中心（nmtest 1080×2400；以当次 hs ui/实测坐标为准）
-sleep 1
-$V/scripts/state.sh | jq '.player | {isPlaying,currentIndex}'    # false, 0
-hs tap "上一句"; sleep 1
-$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 保持在 0，false
-hs tap "下一句"; sleep 1
-$V/scripts/state.sh | jq '.player | {currentIndex,isPlaying}'    # 1, false
 ```
 
 倍速弹层与恢复：

@@ -42,7 +42,7 @@
           "content_hash": "05e3f52241bde6abd364669b156c92de417241456e2cd201eb9684fd42c3b6e5"
         },
         "app/src/test/java/com/cnife/listenreader/service/TextCaptureFlowTest.kt": {
-          "content_hash": "31372b1505b289727b06f0b006d4710185a9a91e361139b27e8a515c268ea4b2"
+          "content_hash": "9d98e9710fc80775859f59ac37070f41045ea01fd186b487c2cc7a3971a1158c"
         },
         "app/src/test/java/com/cnife/listenreader/service/UrlCaptureFlowTest.kt": {
           "content_hash": "e1597506f773b8d22aa71c119b0449357fc67363cd900b62217ab0a7420f72ce"

@@ -46,6 +46,7 @@ class TextCaptureFlowTest {
             ApplicationProvider.getApplicationContext<Context>(),
             ListenReaderDatabase::class.java,
         ).allowMainThreadQueries().build()
+        db.openHelper.writableDatabase
         filesDir = tempFolder.newFolder("files")
     }
 

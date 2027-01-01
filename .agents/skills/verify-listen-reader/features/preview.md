@@ -21,7 +21,7 @@
 
 先按 `README.md` 完成会话初始化（`eval "$(.agents/skills/verify-listen-reader/scripts/session.sh)"` 并设置 `V=.agents/skills/verify-listen-reader`）。
 
-用文本采集生成一个确定的预览（当前 mock 返回旧版 LLM JSON，L2 为 `FAILED`）：
+用文本采集生成一个确定的预览（mock LLM 返回四字段 JSON 与纯文本标题，L2 为 `SUCCEEDED`）：
 
 ```bash
 hs tap "添加内容" --retries 5 --retry-delay 500
@@ -32,12 +32,12 @@ hs tap "把文章或段落粘贴到这里"
 hs fill 'class=EditText' '第一段足够长的句子内容。第二句用于验证规则分段。'
 hs tap "预览"
 sleep 5
-hs ui >/dev/null; hs ui | grep -E "预览|保存|24 字 · 2 句 · 来源：粘贴文本|LLM 清洗失败"
+hs ui >/dev/null; hs ui | grep -E "预览|保存|模拟生成标题：第一段足够长的句子内容。|24 字 · 2 句 · 来源：粘贴文本 · LLM 清洗|LLM 分段|已清洗，2 段。"
 $V/scripts/state.sh | jq '.capture | {mode,l2Status,previewSegmentCount,savedResourceId}'
-# TEXT, FAILED, 2, null
+# TEXT, SUCCEEDED, 2, null
 ```
 
-编辑标题（会令 L2 作废转为 `NOT_RUN`，并把标题加入朗读段）、点击 `重新清洗` 恢复失败分支，再保存（第一个 `EditText` 是标题）：
+编辑标题（会令 L2 作废转为 `NOT_RUN`，并把标题加入朗读段）、点击 `重新清洗` 恢复 `SUCCEEDED` 分支，再保存（第一个 `EditText` 是标题）：
 
 ```bash
 hs fill 'class=EditText' '验证标题已编辑'
@@ -49,10 +49,10 @@ hs ui >/dev/null; hs ui | grep -E "验证标题已编辑|当前按规则分段�
 hs tap "重新清洗"
 sleep 4
 $V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'
-# FAILED, 3（仍按规则分段）
-hs ui >/dev/null; hs ui | grep -E "LLM 清洗失败|不是有效 JSON|保存（按规则分段）"
+# SUCCEEDED, 3
+hs ui >/dev/null; hs ui | grep -E "LLM 分段|已清洗，3 段。|保存"
 
-hs tap "保存（按规则分段）"
+hs tap "保存"
 sleep 4
 $V/scripts/state.sh | jq '{saved:.capture.savedResourceId, title:.player.title, segs:.player.segmentCount, isPlaying:.player.isPlaying, items:.library.itemCount}'
 # 非空 id, "验证标题已编辑", 3, false, 2（本次 up 种子为 1，保存后 +1）
@@ -67,16 +67,18 @@ sleep 3
 hs ui | grep "听我读"
 ```
 
-有效 L2 分支（`SUCCEEDED`）预期：当前共享 mock 无法产出有效四字段 JSON，需让 LLM 返回例如 `{"drop":[],"headings":[],"quotes":[],"clean":{}}`（标题生成请求返回纯文本标题）。此时同一文本样本（24 字、两句）应得到 `l2Status=SUCCEEDED`、`previewSegmentCount=2`、meta `24 字 · 2 句 · 来源：粘贴文本 · LLM 清洗`，界面显示 `LLM 分段`、`已清洗，2 段。` 与 `保存`；保存后 `player.segmentCount=2`、`isPlaying=false`。本次维护已用临时有效 LLM 端点实测该结果。
+有效 L2 分支（`SUCCEEDED`）由标准 mock 直接覆盖：同一文本样本（24 字、两句）得到 `l2Status=SUCCEEDED`、`previewSegmentCount=2`、meta `24 字 · 2 句 · 来源：粘贴文本 · LLM 清洗`，界面显示 `LLM 分段`、`已清洗，2 段。` 与 `保存`；标题由 `generateTitle` 的纯文本响应覆盖为 `模拟生成标题：第一段足够长的句子内容。`；保存后 `player.segmentCount=2`、`isPlaying=false`。
 
-`NOT_CONFIGURED` 分支（清空 `llm_key` 时必须把空串经引号交给远程 shell；测完恢复 mock LLM 配置）：
+`NOT_CONFIGURED` 分支（`SUCCEEDED` 态没有 `重新清洗` 按钮，先编辑标题/正文退回 `NOT_RUN`；清空 `llm_key` 时必须把空串经引号交给远程 shell；测完恢复 mock LLM 配置）：
 
 ```bash
-# 先回到预览页（若已回到资料库，按上一节 添加内容 → 粘贴文本 → 输入文本 → 预览 创建一个预览；
-# 标准 mock 下它会停在 FAILED 并显示「重新清洗」）
+# 在预览页（若已回到资料库，按上一节创建预览）
 $ADB shell "am broadcast -a com.cnife.listenreader.DEBUG_CONTROL -p $PKG --es cmd configure --es llm_key ''"
 sleep 2
 $V/scripts/state.sh | jq '.settings.llmKeyConfigured'     # false
+hs fill 'class=EditText' '未配置标题'
+sleep 2
+$V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'   # NOT_RUN, 2
 hs tap "重新清洗" --retries 5 --retry-delay 500
 sleep 4
 $V/scripts/state.sh | jq '.capture.l2Status'              # NOT_CONFIGURED
@@ -87,14 +89,14 @@ sleep 2
 $V/scripts/state.sh | jq '.settings.llmKeyConfigured'     # true
 ```
 
-`FAILED` 分支也可以用未配置态恢复后再把 `llm_endpoint` 指向 mock 404 路径验证，错误原因会显示 HTTP 404 文案；当前旧版 mock JSON 已经在默认配置下稳定触发 `FAILED` 与 `LLM 返回的清洗结果不是有效 JSON，已重试一次`。
+`FAILED` 分支：把 `llm_endpoint` 指到 mock 不存在的路径（如 `$MOCK_URL/missing`，不要带 `/v1`，否则仍会命中 mock 的 `/v1/chat/completions` 路由），编辑标题后点 `重新清洗`，错误原因显示 `LLM 请求失败（HTTP 404），请检查端点与模型`，按钮为 `保存（按规则分段）`；测完恢复 `$MOCK_URL/v1`。
 
 ## Gotchas
 
 - 页面有两个 `EditText`：标题在前、正文在后。`hs fill 'class=EditText' …` 命中第一个；要改正文必须用更精确的选择器（例如带 `text~=` 的 daemon 语法）或先点正文框。采集页粘贴框若 fill 报 `set_text-rejected`，先点占位文案聚焦再 fill。
 - 按钮文案为 `保存` 不代表一定是 L2 结果：编辑标题或正文后，`l2Status` 会从 `SUCCEEDED` 退回 `NOT_RUN`、`segmentation` 退回 `RULE`，按钮依然显示 `保存`；若需按 L2 保存，编辑后必须点 `重新清洗` 并等 `dump_state.capture.l2Status=SUCCEEDED`（或界面 `已清洗，N 段。`）。`RUNNING` / `FAILED` / `NOT_CONFIGURED` 时按钮显示 `保存（按规则分段）`。
-- 标题规则已改为 `TextTitles`：单行/首句前缀最多 50 码点，编辑标题会把 `speakTitle` 置为 true，所以同一正文在“初始预览”是 2 段，编辑标题并重新清洗后变为 3 段（标题 HEADING + 2 句）。当前 mock 的 `generateTitle` 会收到旧版 JSON 并截成前 50 字，所以初始预览标题可能显示 `{"title": "模拟清洗标题", …`；换成有效 LLM 端点后会显示纯文本标题。分段数由 `RuleSegmenter` 规则决定，换输入文本就要重新确认 `previewSegmentCount`。
-- 当前 `scripts/mock-server.py` 的 LLM 返回旧格式与 #67 块索引协议不兼容，默认会话的 `SUCCEEDED` 分支不可达；需要验证 `已清洗`/`LLM 清洗` 时另配返回四字段 JSON 的端点。`hs ui | grep "LLM 清洗"` 会误命中 `LLM 清洗失败`，要精确断言 `已清洗` 或 `LLM 清洗失败`。
+- 标题规则已改为 `TextTitles`：单行/首句前缀最多 50 码点，编辑标题会把 `speakTitle` 置为 true，所以同一正文在“初始预览”是 2 段，编辑标题并重新清洗后变为 3 段（标题 HEADING + 2 句）。mock 的 `generateTitle` 返回纯文本 `模拟生成标题：<正文前 12 码点>`，所以单行文本预览标题显示 `模拟生成标题：第一段足够长的句子内容。`；文件/网页/已有标题不会被 `generateTitle` 覆盖。分段数由 `RuleSegmenter` 规则决定，换输入文本就要重新确认 `previewSegmentCount`。
+- 标准会话的 `SUCCEEDED` 分支已由 mock 覆盖；`SUCCEEDED` 态没有 `重新清洗` 按钮，要重跑 L2 需先编辑标题/正文退回 `NOT_RUN`。`hs ui | grep "LLM 清洗"` 会误命中 `LLM 清洗失败`，要精确断言 `已清洗` 或 `LLM 清洗失败`。
 - 保存后导航到播放页（不自动播音），但界面切换比状态慢；`dump_state.player.resourceId` 已经变化时 `hs ui` 可能还在预览页，重新 `hs ui` 或等待再断言。
 - 网页/文件的预览来源标签不同：常见域名映射名或 host（如 `127.0.0.1`）、`文件`、`粘贴文本`；meta 里的 `· LLM 清洗` 仅在 L2 分段时出现。
-- 触发 `NOT_CONFIGURED` 要清空 `llm_key`（且在 `adb shell "..."` 内用 `''` 传空串，否则 `am broadcast` 报 `Argument expected after "llm_key"`）；清空 `llm_endpoint` 会回退到默认端点 `https://openrouter.ai/api/v1` 并在飞行模式下触发 `FAILED`。`使用页面全文` 分支需配合 `needsExpand=true` 的网页 fixture。
+- 触发 `NOT_CONFIGURED` 要清空 `llm_key`（且在 `adb shell "..."` 内用 `''` 传空串，否则 `am broadcast` 报 `Argument expected after "llm_key"`），并把预览编辑回 `NOT_RUN` 后点 `重新清洗`；清空 `llm_endpoint` 会回退到默认端点 `https://openrouter.ai/api/v1` 并在飞行模式下触发 `FAILED`。`使用页面全文` 分支需配合 `needsExpand=true` 的网页 fixture。

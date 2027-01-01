@@ -75,7 +75,9 @@ hs see "$EVIDENCE_DIR/screen.png"  # 截图
 
 mock server 代替 StepFun/千问 TTS、OpenAI 兼容 LLM 与 GitHub Release；默认本地 `mili-tts` 由 APK 内置 gguf/JNI 合成，不经过 mock HTTP，只能通过界面文案、`logcat -s MiliTts:I` 与音频缓存文件取证。模拟器代替真机。已在本机 `Google sdk_gphone64_x86_64 / Android 15 / API 35` 上验证。真机才会暴露的差异包括：真实 TTS 音色与延迟、真实 TLS/证书与端点鉴权、锁屏/通知栏 MediaSession 样式、系统文件选择器与厂商 ROM 布局、通知权限弹窗文案、性能与内存压力。本技能不验证真实供应商的计费、鉴权失败分支和真实 Release 下载；这些需要另行在真机/真实凭据下补证。
 
-已知脚本缺口：仓库共享的 `scripts/mock-server.py` 的 `/v1/chat/completions` 仍返回 #67 前的旧格式 `{"title","segments"}`，与当前四字段块索引协议不兼容；标准会话的 L2 清洗恒为 `FAILED` 并回退本地规则分段，预览标题还会被写为该 JSON 的前 50 字。`SUCCEEDED`/`LLM 清洗` 路径需另配返回四字段 JSON 的 LLM 端点；各功能文件按当前实际结果描述断言。
+`scripts/mock-server.py` 的 `/v1/chat/completions` 按请求类型返回：标题生成请求返回单行纯文本（`模拟生成标题：<正文前 12 码点>`），连接测试返回 `OK`，清洗请求返回保留全部块的四字段块索引 JSON。标准会话可直接验证 `SUCCEEDED`、`LLM 清洗` 与纯文本标题；各功能文件按当前实际结果描述断言。
+
+雪球/知乎模板只按 `location.host` 匹配，mock 的 `127.0.0.1` 页面不会触发；端到端会话走通用提取，模板匹配由 `JsExtractorContractTest` 覆盖，不放宽生产 host 白名单。
 
 ## Evidence
 

@@ -7,7 +7,7 @@
 - 网页模式：`网页链接` 标签、URL 输入框（占位 `https://…`）、`打开` 按钮（空提交内联提示 `请输入网址`）、内嵌 WebView（不可用时兜底 `网页视图不可用`）、工具栏 `网页后退` / `刷新` / 当前 host、主按钮 `提取正文`（无 URL 或提取中禁用，提取中显示 `正在提取…`）。
 - 网页空态：`输入网址，页面会在这里打开。`、副标题 `提取后进入预览，可以修改标题和正文。`、三步提示 `打开网页，生成离线快照` / `提取正文，切分为朗读文稿` / `预览编辑后保存，开始朗读`。
 - 网页状态与错误态：页面加载中 `正在加载网页… N%`；正文提取中状态行默认显示 `正在提取正文…`，L3 自动展开时显示 `正在展开全文…（第 N 轮）`；需要人工操作时 `需要操作` + 说明；页面加载失败 `无法打开` + `重试`（重新加载）；提取失败或非 `http`/`https` 网址（`仅支持 http/https 网址`）显示 `提取失败` + `重试`（重新提取）；正文可能不完整时显示 `正文可能不完整` + `使用页面全文`（切换后显示 `已使用页面全文`）。
-- 网页提取模板 `app/src/main/assets/extract/templates.json`（v2）覆盖通用网页、微信公众号、雪球、知乎回答、知乎专栏等；其中雪球/知乎模板按 `location.host` 匹配，`127.0.0.1` 下的 mock fixture 不会触发这些模板，只走通用/可读性提取。
+- 网页提取模板 `app/src/main/assets/extract/templates.json`（v2）覆盖通用网页、微信公众号、雪球、知乎回答、知乎专栏等；微信公众号可经 `urlPattern` 在 mock 路径 `mp.weixin.qq.com/s/...` 下触发，雪球/知乎模板只按 `location.host` 匹配，`127.0.0.1` 下的 mock fixture 不会触发这些模板，只走通用/可读性提取。生产 host 白名单不放宽；真实 host 的模板提取与 loopback 不匹配由 `JsExtractorContractTest` 覆盖。
 - 文本模式：`正文` 标题、`从文件导入`、多行粘贴框（占位 `把文章或段落粘贴到这里`）、主按钮 `预览`；空提交提示 `请先粘贴要朗读的文本`。
 - 文件导入走系统 DocumentsUI 文件选择器（MIME 过滤 `text/*`、`application/octet-stream`，支持 `.txt` 与 `.md`/`.markdown`，上限 100 MB）；读取成功跳过手动点 `预览` 直接跳转预览页（返回栈仍保留采集页），读取失败停留在采集页并在输入框下方显示错误文案。
 - 系统分享入口（`ACTION_SEND`）：接收外部 `text/*` 与 `application/octet-stream` 分享；带 `content://` 文件流时直达文件预览，含 `http`/`https` 链接的文本自动进入网页采集并加载，纯文本直达文本预览。
@@ -35,7 +35,7 @@ sleep 2
 hs ui >/dev/null; hs ui | grep "请输入网址"          # 空网址内联提示
 ```
 
-文本模式空提交拦截与正常文本采集（当前 mock 返回旧版 LLM JSON，L2 恒为 `FAILED`，按规则分段）：
+文本模式空提交拦截与正常文本采集（mock LLM 返回四字段 JSON 与纯文本标题，L2 为 `SUCCEEDED`）：
 
 ```bash
 hs tap "粘贴文本"
@@ -52,8 +52,8 @@ hs fill 'class=EditText' '第一段足够长的句子内容。第二句用于验
 hs tap "预览"
 sleep 5
 $V/scripts/state.sh | jq '.capture | {mode,l2Status,previewSegmentCount,savedResourceId}'
-# TEXT, FAILED, 2, null
-hs ui >/dev/null; hs ui | grep -E "24 字 · 2 句 · 来源：粘贴文本|LLM 清洗失败|保存（按规则分段）"
+# TEXT, SUCCEEDED, 2, null
+hs ui >/dev/null; hs ui | grep -E "模拟生成标题：第一段足够长的句子内容。|24 字 · 2 句 · 来源：粘贴文本 · LLM 清洗|LLM 分段|已清洗，2 段。|保存"
 ```
 
 从预览退回采集页（仍停在文本标签）并验证文件导入：
@@ -78,8 +78,8 @@ else
 fi
 sleep 4
 $V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
-# TEXT, "", FAILED, 1
-hs ui >/dev/null; hs ui | grep -E "文件|lr-verify-sample|24 字 · 1 句 · 来源：文件|LLM 清洗失败"
+# TEXT, "", SUCCEEDED, 1
+hs ui >/dev/null; hs ui | grep -E "文件|lr-verify-sample|24 字 · 1 句 · 来源：文件 · LLM 清洗|LLM 分段|已清洗，1 段。|保存"
 ```
 
 退回采集页切回网页标签（自动重置 `mode=URL`），验证网页采集（mock 公众号 fixture）：
@@ -102,8 +102,8 @@ hs ui | grep -E "网页后退|刷新|127.0.0.1"           # 页面加载后才�
 $V/scripts/state.sh | jq '.capture | {mode,url,isExtracting}'   # mode=URL, url=…, false
 hs tap "提取正文"
 sleep 6
-$V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'   # FAILED, 10
-hs ui >/dev/null; hs ui | grep -E "把通勤时间变成阅读时间|315 字 · 10 句 · 来源：127.0.0.1|保存（按规则分段）"
+$V/scripts/state.sh | jq '.capture | {l2Status,previewSegmentCount}'   # SUCCEEDED, 10
+hs ui >/dev/null; hs ui | grep -E "把通勤时间变成阅读时间|315 字 · 10 句 · 来源：127.0.0.1 · LLM 清洗|LLM 分段|已清洗，10 段。|保存"
 ```
 
 两级返回丢弃（预览 → 采集 → 资料库）：
@@ -127,7 +127,7 @@ $ADB shell am start -a android.intent.action.SEND -t text/plain \
   -n "$PKG/com.cnife.listenreader.MainActivity"
 sleep 4
 $V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
-# TEXT, 分享正文, FAILED, 1（两句短句被 RuleSegmenter 合并为 1 段）
+# TEXT, 分享验证正文。第二句用于确认直达预览。, SUCCEEDED, 1（两句短句被 RuleSegmenter 合并为 1 段）
 ```
 
 ## Gotchas
@@ -140,7 +140,7 @@ $V/scripts/state.sh | jq '.capture | {mode,url,l2Status,previewSegmentCount}'
 - 文件选择器可能直接停在 Downloads 并显示 `/sdcard/Download/lr-verify-sample.txt`；若停在 `Recent files` 且显示 `No items`（MediaStore 未索引），用 `Show roots` → 等抽屉落稳 → `Downloads`。`*[text="Downloads"]` 这类精确选择器在 DocumentsUI 里不稳，直接 `hs tap "Downloads"`。
 - 文件导入成功会跳过手动点 `预览` 直接跳到预览页（但返回栈仍保留采集页）；`capture.mode` 是 `TEXT`、`capture.url` 为空。
 - WebView 走明文 HTTP；应用 manifest 允许 cleartext，页面通过 `adb reverse tcp:18080` 取 mock fixture。reverse 不在时会看到 `无法打开`；不要为此改 hosts 或证书。
-- 当前仓库共享的 `scripts/mock-server.py` 的 `/v1/chat/completions` 仍返回旧版 `{"title","segments"}` JSON，与 #67 的四字段块索引协议不兼容：标准会话里 L2 恒 `FAILED`，回退本地 `RuleSegmenter` 分段，预览标题还会被 `generateTitle` 覆盖成该 JSON 的前 50 字（含引号/花括号）。所以这里断言的是 `FAILED` + 规则分段段数（文本样本 2 段、文件样本 1 段、公众号 fixture 10 段、分享文本 1 段）；要验证 `SUCCEEDED` + `LLM 清洗` 需另配返回四字段 JSON 的 LLM 端点，见 `preview.md`。
+- `scripts/mock-server.py` 的 LLM 响应按请求类型分流：标题生成返回单行纯文本 `模拟生成标题：<正文前 12 码点>`（已有 `speakTitle` 的标题或非 `TEXT` 来源不调用 `generateTitle`），连接测试返回 `OK`，清洗返回保留全部块的 `{"drop":[],"headings":[],"quotes":[],"clean":{}}`。标准会话的文本/文件/网页/分享预览都是 `SUCCEEDED` 且 meta 带 `· LLM 清洗`：文本样本 2 段、文件样本 1 段、公众号 fixture 10 段、分享文本 1 段、loopback 雪球 fixture 6 段。
 - 提取结果的句数/字数由 fixture 与规则分段共同决定；`RuleSegmenter` 只认中文/全角终止符与 `…`，英文句号不切句，短句按 12 字阈值合并，因此样本或 fixture 改动后要重新标定这里的断言。
-- #67 新增的雪球/知乎模板按 host 匹配（`xueqiu.com`、`zhihu.com`、`zhuanlan.zhihu.com`），而本技能只能把 `127.0.0.1` 的 mock fixture 交给 WebView，所以这些模板的端到端可达性受限；fixture 存在（`xueqiu.html`、`zhihu-answer.html`、`zhihu-column.html`、`zhihu-unidentified.html`），模板匹配由 `JsExtractorContractTest`（jsdom 传入真实 host）覆盖。
+- 微信公众号模板在 mock 路径 `mp.weixin.qq.com/s/...` 下由 `urlPattern` 匹配；雪球/知乎模板只按 host 匹配（`xueqiu.com`、`zhihu.com`、`zhuanlan.zhihu.com`），`127.0.0.1` fixture 走通用/可读性提取（雪球 fixture 标题为 HTML `<title>` 的 `雪球`，保留 `加入交流群` 等噪声并可能提示 `正文可能不完整`）。为保持生产 host 匹配边界，不放宽模板白名单或改 hosts/证书；真实 host 的模板提取和 loopback 不匹配由 `JsExtractorContractTest` 覆盖。
 - 提取正文期间按钮文案会变 `正在提取…`；`dump_state.capture.isExtracting` 是更稳的等待条件。

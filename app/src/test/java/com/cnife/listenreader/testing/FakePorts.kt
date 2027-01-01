@@ -540,12 +540,8 @@ class FakePlaybackEngine : PlaybackEngine {
 
     override fun pause() {
         events += "pause"
-        val current = engineState.value as? PlaybackEngineState.Ready
-        engineState.value = PlaybackEngineState.Ready(
-            durationMs = current?.durationMs ?: readyDurationMs,
-            isPlaying = false,
-            positionMs = current?.positionMs ?: 0,
-        )
+        val current = engineState.value as? PlaybackEngineState.Ready ?: return
+        engineState.value = current.copy(isPlaying = false)
     }
 
     override fun setSpeed(speed: Float) {
